@@ -33,13 +33,15 @@
   <div class="card">
     <div class="card-header"><h2 class="card-title">Earnings</h2></div>
     <div class="table-wrapper"><table class="table"><tbody>
-      <tr><td>{{ item.pay_basis }}</td><td class="text-right">{{ item.gross_pay }}</td></tr>
+      {% for l in item.earning_lines %}<tr><td>{{ l.label }}{% if forloop.first %}<br><span class="text-muted">{{ item.pay_basis }}</span>{% endif %}</td><td class="text-right">{{ l.amount }}</td></tr>
+      {% empty %}<tr><td>{{ item.pay_basis }}</td><td class="text-right">{{ item.gross_pay }}</td></tr>{% endfor %}
     </tbody><tfoot><tr><th>Gross pay</th><th class="text-right">{{ item.gross_pay }}</th></tr></tfoot></table></div>
   </div>
   <div class="card">
     <div class="card-header"><h2 class="card-title">Deductions</h2></div>
     <div class="table-wrapper"><table class="table"><tbody>
-      <tr><td>{% if item.deductions %}Deductions for the period{% else %}No deductions this period{% endif %}</td><td class="text-right">{{ item.deductions }}</td></tr>
+      {% for l in item.deduction_lines %}<tr><td>{{ l.label }}</td><td class="text-right">{{ l.amount }}</td></tr>
+      {% empty %}<tr><td>{% if item.deductions %}Deductions for the period{% else %}No deductions this period{% endif %}</td><td class="text-right">{{ item.deductions }}</td></tr>{% endfor %}
     </tbody><tfoot><tr><th>Total deductions</th><th class="text-right">{{ item.deductions }}</th></tr></tfoot></table></div>
   </div>
 </div>
