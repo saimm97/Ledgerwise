@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
-from .models import Timesheet, EmployeeProfile
+from .models import Timesheet, EmployeeProfile, LeaveRequest, LeaveType
+from .leave import check_balance
 from operations.models import EmployeeProject, Project
 from django import forms
 from .models import EmployeeProfile
@@ -76,4 +77,27 @@ class TimesheetForm(forms.ModelForm):
             raise forms.ValidationError(
                 e.message_dict.get('__all__', e.messages)
             )
-        return cleaned_data        
+        return cleaned_data
+
+
+class LeaveRequestForm(forms.ModelForm):
+    class Meta:
+        model = LeaveRequest
+        fields = ["leave_type", "start_date", "end_date", "half_day", "reason"]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "end_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, profile, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.employee = profile
+        self.fields["leave_type"].queryset = LeaveType.objects.filter(company=profile.company, is_active=True)
+
+    def _post_clean(self):
+        super()._post_clean()
+        if not self.errors:
+            try:
+                check_balance(self.instance, include_pending=True)
+            except forms.ValidationError as e:
+                self.add_error(None, e)

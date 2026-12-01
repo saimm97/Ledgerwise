@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Request leave{% endblock %}
+
+{% block page_header %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Request leave</h1>
+<p class="page-subtitle">Weekends and company holidays are not counted.</p></div></div></div>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="padding:22px; max-width:640px;">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="mb-3">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="text-muted">{{ field.help_text }}</div>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">Send request</button>
+    <a class="btn btn-ghost" href="{% url 'my_leave' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

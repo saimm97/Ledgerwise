@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Leave approvals{% endblock %}
+
+{% block page_header %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Leave approvals</h1></div></div></div>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="table-wrapper"><table class="table">
+    <thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th class="text-right">Days</th><th>Reason</th><th></th></tr></thead>
+    <tbody>
+      {% for r in pending %}<tr>
+        <td>{{ r.employee.user.get_full_name|default:r.employee.user.email }}</td>
+        <td>{{ r.leave_type.name }}</td><td>{{ r.start_date|date:"d M Y" }}</td><td>{{ r.end_date|date:"d M Y" }}</td>
+        <td class="text-right">{{ r.days }}</td><td>{{ r.reason }}</td>
+        <td>
+          <form method="post" action="{% url 'leave_decide' r.id %}" style="display:flex; gap:6px;">
+            {% csrf_token %}
+            <input type="text" name="note" placeholder="Note (optional)" maxlength="255">
+            <button class="btn btn-sm btn-primary" name="decision" value="approve" type="submit">Approve</button>
+            <button class="btn btn-sm btn-danger" name="decision" value="reject" type="submit">Reject</button>
+          </form>
+        </td>
+      </tr>{% empty %}<tr><td colspan="7" class="text-muted">No leave requests are waiting for you.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

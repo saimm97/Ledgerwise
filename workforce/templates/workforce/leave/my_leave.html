@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}My leave{% endblock %}
+
+{% block page_header %}
+<div class="page-header"><div class="page-header-row">
+  <div><h1 class="page-title">My leave</h1><p class="page-subtitle">Balances for {{ year }}</p></div>
+  <div><a class="btn btn-primary" href="{% url 'leave_add' %}">Request leave</a></div>
+</div></div>
+{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+  <div class="table-wrapper"><table class="table">
+    <thead><tr><th>Leave type</th><th class="text-right">Yearly quota</th><th class="text-right">Used</th><th class="text-right">Pending</th><th class="text-right">Left</th></tr></thead>
+    <tbody>
+      {% for b in balances %}<tr>
+        <td>{{ b.leave_type.name }}{% if not b.leave_type.is_paid %} <span class="text-muted">(unpaid)</span>{% endif %}</td>
+        <td class="text-right">{% if b.quota is None %}No limit{% else %}{{ b.quota }}{% endif %}</td>
+        <td class="text-right">{{ b.used }}</td>
+        <td class="text-right">{{ b.pending }}</td>
+        <td class="text-right">{% if b.left is None %}-{% else %}<strong>{{ b.left }}</strong>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="text-muted">No leave types yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2 class="card-title">My requests</h2></div>
+  <div class="table-wrapper"><table class="table">
+    <thead><tr><th>Type</th><th>From</th><th>To</th><th class="text-right">Days</th><th>Status</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+      {% for r in requests %}<tr>
+        <td>{{ r.leave_type.name }}</td><td>{{ r.start_date|date:"d M Y" }}</td><td>{{ r.end_date|date:"d M Y" }}</td>
+        <td class="text-right">{{ r.days }}</td><td>{{ r.get_status_display }}</td><td>{{ r.decision_note|default:r.reason }}</td>
+        <td>{% if r.status == "pending" or r.status == "approved" %}
+          <form method="post" action="{% url 'leave_cancel' r.id %}">{% csrf_token %}<button class="btn btn-sm btn-ghost" type="submit">Cancel</button></form>
+        {% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="7" class="text-muted">You have not requested any leave yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
