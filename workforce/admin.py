@@ -2,7 +2,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin
 from django.conf import settings
-from .models import Allowance, EmployeeRecovery, TaxSlab, PayrollItemLine, EmployeeProfile, Timesheet, PayrollRun, PayrollItem, TimesheetStatus, PayrollRunStatus
+from .models import Holiday, LeaveQuotaOverride, LeaveRequest, LeaveType, Allowance, EmployeeRecovery, TaxSlab, PayrollItemLine, EmployeeProfile, Timesheet, PayrollRun, PayrollItem, TimesheetStatus, PayrollRunStatus
 from operations.models import Project
 from accounts.models import Role
 from workforce.services import generate_payroll 
@@ -33,6 +33,47 @@ class PayrollItemLineInline(admin.TabularInline):
         return False
 
 
+class LeaveOverrideInline(admin.TabularInline):
+    model = LeaveQuotaOverride
+    extra = 0
+
+
+class CompanyScopedAdmin(admin.ModelAdmin):
+    """Company staff only see and create their own company's rows."""
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs if request.user.is_superuser else qs.filter(company=request.user.company)
+
+    def get_exclude(self, request, obj=None):
+        return None if request.user.is_superuser else ("company",)
+
+    def save_model(self, request, obj, form, change):
+        if not request.user.is_superuser:
+            obj.company = request.user.company
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(LeaveType)
+class LeaveTypeAdmin(CompanyScopedAdmin):
+    list_display = ("name", "annual_quota", "is_paid", "carry_forward", "is_active")
+
+
+@admin.register(Holiday)
+class HolidayAdmin(CompanyScopedAdmin):
+    list_display = ("date", "name")
+
+
+@admin.register(LeaveRequest)
+class LeaveRequestAdmin(admin.ModelAdmin):
+    list_display = ("employee", "leave_type", "start_date", "end_date", "days", "status")
+    list_filter = ("status", "leave_type")
+    readonly_fields = ("days", "decided_by", "decided_at", "deducted_in")
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs if request.user.is_superuser else qs.filter(employee__company=request.user.company)
+
+
 @admin.register(TaxSlab)
 class TaxSlabAdmin(admin.ModelAdmin):
     list_display = ("tax_year", "lower_bound", "fixed_tax", "rate", "is_active")
@@ -41,7 +82,7 @@ class TaxSlabAdmin(admin.ModelAdmin):
 
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(admin.ModelAdmin):
-    inlines = [AllowanceInline, RecoveryInline]
+    inlines = [AllowanceInline, RecoveryInline, LeaveOverrideInline]
     form = EmployeeProfileForm
     list_display = ("user", "company", "role", "job_title", "employment_type", "salary_type")
     list_filter = ("company", "role", "employment_type", "salary_type")

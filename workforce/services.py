@@ -2,6 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum, Q
+from workforce.leave import daily_rate, paid_leave_days_in_period, unpaid_leave_to_deduct
 from workforce.models import (
     PayrollRun,
     PayrollItem,
@@ -12,6 +13,7 @@ from workforce.models import (
     TimesheetPaymentStatus,
     PayrollRunStatus,
     PayrollItemLine,
+    LeaveRequest,
     PayrollLineKind,
     TaxSlab,
 )
@@ -101,10 +103,14 @@ def generate_payroll(payroll_run: PayrollRun):
                 cap = _period_salary(base, payroll_run.period_start, payroll_run.period_end)
                 # Former employees are only paid for the hours they worked.
                 by_hours = employee.pay_by_hours or not employee.is_active
-                if by_hours and expected_hours and total_hours < expected_hours:
-                    basic = _money(cap * total_hours / expected_hours)
-                    note = (f"Monthly salary {base}, pro-rated: "
-                            f"{total_hours} of {expected_hours} expected hours")
+                # Approved paid leave counts as worked time (8 hours a day).
+                leave_hours = (paid_leave_days_in_period(employee, payroll_run.period_start, payroll_run.period_end)
+                               * 8) if by_hours else Decimal("0")
+                counted = total_hours + leave_hours
+                if by_hours and expected_hours and counted < expected_hours:
+                    basic = _money(cap * counted / expected_hours)
+                    note = (f"Monthly salary {base}, pro-rated: {counted} of {expected_hours} expected hours"
+                            + (f" (including {leave_hours} h paid leave)" if leave_hours else ""))
                 elif by_hours and not expected_hours:
                     basic = _money(cap)
                     note = f"Monthly salary {base}"
@@ -113,7 +119,18 @@ def generate_payroll(payroll_run: PayrollRun):
                     note = f"Monthly salary {base} for {num_working_days} working days"
             lines.append((PayrollLineKind.EARNING, "Basic pay", basic))
 
-            taxable = basic
+            # Unpaid leave comes off full-salary staff (pay-by-hours and hourly staff are already
+            # paid only for the hours they worked). It lowers the base for provident fund and tax.
+            leave_ded = Decimal("0.00")
+            leave_requests = []
+            if employee.salary_type == SalaryType.FIXED and employee.is_active and not employee.pay_by_hours:
+                leave_requests = unpaid_leave_to_deduct(employee, payroll_run.period_end)
+                leave_ded = min(_money(sum((r.days * daily_rate(employee.base_salary or Decimal("0"), r.start_date)
+                                            for r in leave_requests), Decimal("0"))), basic)
+            leave_days = sum((r.days for r in leave_requests), Decimal("0"))
+            basic_after_leave = basic - leave_ded
+
+            taxable = basic_after_leave
             if employee.is_active:
                 for allowance in employee.allowances.filter(is_active=True):
                     lines.append((PayrollLineKind.EARNING, allowance.name, _money(allowance.amount)))
@@ -122,15 +139,17 @@ def generate_payroll(payroll_run: PayrollRun):
             gross = sum((amt for k, _, amt in lines if k == PayrollLineKind.EARNING), Decimal("0.00"))
 
             # ---- deductions ----
-            provident = _money(basic * employee.provident_fund_rate / 100)
+            provident = _money(basic_after_leave * employee.provident_fund_rate / 100)
             tax = monthly_income_tax(max(taxable - provident, Decimal("0.00")))
+            if leave_ded:
+                lines.append((PayrollLineKind.DEDUCTION, f"Unpaid leave ({leave_days} days)", leave_ded))
             if provident:
                 lines.append((PayrollLineKind.DEDUCTION, f"Provident fund ({employee.provident_fund_rate}% of basic)", provident))
             if tax:
                 lines.append((PayrollLineKind.DEDUCTION, "Income tax", tax))
 
             # Loans, advances and penalties come out of what is left, never more than is left.
-            room = max(gross - provident - tax, Decimal("0.00"))
+            room = max(gross - leave_ded - provident - tax, Decimal("0.00"))
             recoveries = []
             for rec in employee.recoveries.filter(is_active=True, balance__gt=0).order_by("created_at"):
                 take = _money(min(rec.monthly_installment, rec.balance, room))
@@ -161,6 +180,8 @@ def generate_payroll(payroll_run: PayrollRun):
                 for n, (k, label, amt) in enumerate(lines)
             )
 
+            if leave_requests:
+                LeaveRequest.objects.filter(pk__in=[r.pk for r in leave_requests]).update(deducted_in=item)
             for rec, take in recoveries:
                 rec.balance -= take
                 if rec.balance <= 0:

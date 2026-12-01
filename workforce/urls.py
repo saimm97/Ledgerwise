@@ -13,6 +13,11 @@ from .views import (
     PayslipView,
     PayslipPDFView,
     EmployeePayrollHistoryView,
+    MyLeaveView,
+    LeaveRequestCreateView,
+    LeaveCancelView,
+    LeaveApprovalListView,
+    LeaveDecideView,
 )
 
 urlpatterns = [
@@ -29,5 +34,10 @@ urlpatterns = [
     path("employee/<uuid:pk>/payroll/", EmployeePayrollHistoryView.as_view(), name="employee_payroll_history"),
     path("create/", PayrollRunCreateView.as_view(), name="payroll_run_create"),
     path("my/", MyPayrollView.as_view(), name="my_payroll"),
+    path("leave/", MyLeaveView.as_view(), name="my_leave"),
+    path("leave/new/", LeaveRequestCreateView.as_view(), name="leave_add"),
+    path("leave/<uuid:pk>/cancel/", LeaveCancelView.as_view(), name="leave_cancel"),
+    path("leave/approvals/", LeaveApprovalListView.as_view(), name="leave_approvals"),
+    path("leave/<uuid:pk>/decide/", LeaveDecideView.as_view(), name="leave_decide"),
 
 ]
