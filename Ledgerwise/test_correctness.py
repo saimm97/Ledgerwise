@@ -10,7 +10,7 @@ from finance.models import Expense, ExpenseCategory, ExpenseStatus, Invoice, Pay
 from finance.tasks import send_payment_invoice_email
 from Ledgerwise.tests import SecurityTestCase
 from operations.models import Project
-from workforce.models import PayrollRun, Timesheet
+from workforce.models import EmployeeProfile, PayrollRun, Timesheet
 from workforce.services import _working_days, generate_payroll
 
 TODAY = datetime.date(2025, 6, 2)  # a Monday, safely in the past
@@ -145,7 +145,8 @@ class PayrollChecksTests(SecurityTestCase):
                 Timesheet.objects.create(employee=profile, project=self.project, date=day, hours_worked=Decimal("8"), status="approved")
             day += datetime.timedelta(days=1)
 
-    def test_empty_period_is_refused_and_leaves_no_run(self):
+    def test_company_with_nobody_to_pay_is_refused_and_leaves_no_run(self):
+        EmployeeProfile.objects.filter(company=self.company_a).update(is_active=False)
         self.assertEqual(self.run_payroll("2025-03-01", "2025-03-31").status_code, 200)
         self.assertEqual(PayrollRun.objects.count(), 0)
 
