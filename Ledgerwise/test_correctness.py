@@ -165,3 +165,38 @@ class PayrollChecksTests(SecurityTestCase):
         feb_share = Decimal(_working_days(datetime.date(2025, 2, 1), end)) / Decimal(_working_days(datetime.date(2025, 2, 1), datetime.date(2025, 2, 28)))
         expected = (salary * (jan_share + feb_share)).quantize(Decimal("0.01"))
         self.assertEqual(run.items.get(employee=self.eng_a_profile).gross_pay, expected)
+
+
+class InvoiceStatusTests(SecurityTestCase):
+    def make_invoice(self, due):
+        return ProjectPaymentInvoice.objects.create(
+            company=self.company_a, project=self.project, amount=Decimal("100"), due_date=due,
+            issue_date=min(due, timezone.localdate()) - datetime.timedelta(days=10), invoice_sent=True, created_by=self.fin_a,
+        )
+
+    def test_status_follows_due_date_and_payments(self):
+        future = timezone.localdate() + datetime.timedelta(days=30)
+        past = timezone.localdate() - datetime.timedelta(days=1)
+
+        open_invoice = self.make_invoice(future)
+        self.assertEqual(open_invoice.effective_status, "sent")
+        Payment.objects.create(company=self.company_a, invoice=open_invoice, amount=Decimal("40"), status="confirmed")
+        self.assertEqual(open_invoice.effective_status, "partial")
+        Payment.objects.create(company=self.company_a, invoice=open_invoice, amount=Decimal("60"), status="confirmed")
+        self.assertEqual(open_invoice.effective_status, "paid")
+
+        late = self.make_invoice(past)
+        # The stored status is still "sent", but the invoice is overdue.
+        self.assertEqual(late.status, "sent")
+        self.assertEqual(late.effective_status, "overdue")
+        self.login(self.fin_a)
+        self.assertContains(self.client.get(reverse("project-payment-invoice-list")), "Overdue")
+
+    def test_report_counts_follow_effective_status(self):
+        paid = self.make_invoice(timezone.localdate() + datetime.timedelta(days=5))
+        Payment.objects.create(company=self.company_a, invoice=paid, amount=Decimal("100"), status="confirmed")
+        self.make_invoice(timezone.localdate() - datetime.timedelta(days=2))
+        self.login(self.fin_a)
+        context = self.client.get(reverse("report")).context
+        self.assertEqual(context["paid_invoices_count"], 1)
+        self.assertEqual(context["overdue_count"], 1)

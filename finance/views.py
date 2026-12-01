@@ -308,7 +308,6 @@ class ReportView(SecureViewMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         company = self.company
-        today = timezone.localdate()
         client_invoices = ProjectPaymentInvoice.objects.filter(company=company)
         approved = Expense.objects.filter(company=company, status=ExpenseStatus.APPROVED)
 
@@ -325,30 +324,20 @@ class ReportView(SecureViewMixin, TemplateView):
                 "spent_pct": int((spent / budget) * 100) if budget > 0 else 0,
             })
 
-        paid_ids = [inv.pk for inv in client_invoices if inv.balance_due <= 0 and inv.total_amount > 0]
-        overdue_ids = [inv.pk for inv in client_invoices if inv.balance_due > 0 and inv.due_date < today]
-
-        def display_status(inv):
-            if inv.pk in paid_ids:
-                return "Paid"
-            if inv.pk in overdue_ids:
-                return "Overdue"
-            return "Partial" if inv.amount_paid > 0 else "Sent"
-
         context.update(
             total_revenue=Payment.objects.filter(
                 company=company, status=PaymentStatus.CONFIRMED
             ).aggregate(total=Sum("amount"))["total"] or 0,
             total_expenses=approved.aggregate(total=Sum("amount"))["total"] or 0,
-            paid_invoices_count=len(paid_ids),
-            overdue_count=len(overdue_ids),
+            paid_invoices_count=sum(1 for inv in client_invoices if inv.effective_status == InvoiceStatus.PAID),
+            overdue_count=sum(1 for inv in client_invoices if inv.effective_status == InvoiceStatus.OVERDUE),
             projects_budget=projects_budget,
             recent_invoices=[
                 {
                     "number": inv.invoice_no,
                     "client_name": inv.project.client.name if inv.project.client else "-",
                     "amount": inv.total_amount,
-                    "status": display_status(inv),
+                    "status": inv.effective_status_display,
                     "issue_date": inv.issue_date,
                 }
                 for inv in client_invoices.select_related("project__client").order_by("-issue_date")[:5]
@@ -442,20 +431,22 @@ class PaymentCreateView(SecureViewMixin, View):
         return render(request, self.template_name, {"form": PaymentForm(invoice=invoice), "invoice": invoice})
 
     def post(self, request, pk):
-        invoice = self.get_invoice(pk)
-        form = PaymentForm(request.POST, invoice=invoice)
-        form.instance.invoice = invoice
-        form.instance.company = request.user.company
+        with transaction.atomic():
+            # Lock the invoice, so two payments recorded at the same moment cannot both fit.
+            invoice = get_object_or_404(
+                ProjectPaymentInvoice.objects.select_for_update(), id=pk, company=request.user.company_id
+            )
+            form = PaymentForm(request.POST, invoice=invoice)
 
-        if form.is_valid():
-            payment = form.save(commit=False)
-            payment.created_by = request.user
-            payment.received_by = request.user
-            if payment.status == PaymentStatus.CONFIRMED and not payment.paid_at:
-                payment.paid_at = timezone.now()
-            payment.save()
-            messages.success(request, "Payment recorded successfully.")
-            return redirect("project-payment-invoice-list")
+            if form.is_valid():
+                payment = form.save(commit=False)
+                payment.created_by = request.user
+                payment.received_by = request.user
+                if payment.status == PaymentStatus.CONFIRMED and not payment.paid_at:
+                    payment.paid_at = timezone.now()
+                payment.save()
+                messages.success(request, "Payment recorded successfully.")
+                return redirect("project-payment-invoice-list")
 
         return render(request, self.template_name, {"form": form, "invoice": invoice})
 

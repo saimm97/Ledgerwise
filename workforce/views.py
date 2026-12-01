@@ -283,6 +283,9 @@ class PayrollRunCreateView(PayrollManagerMixin, CreateView):
         try:
             # One transaction: a failure must not leave a half-made run behind.
             with transaction.atomic():
+                # Lock the company row, so two runs started together are handled one after the other
+                # and the overlap check sees the first one.
+                self.company.__class__.objects.select_for_update().get(pk=self.company.pk)
                 response = super().form_valid(form)
                 generate_payroll(form.instance)
         except ValidationError as e:

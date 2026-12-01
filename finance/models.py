@@ -311,6 +311,23 @@ class ProjectPaymentInvoice(models.Model):
     def balance_due(self):
         return max(self.total_amount - self.amount_paid, Decimal("0.00"))
 
+    @property
+    def effective_status(self):
+        """The status as it is today. The stored status only changes when a payment is recorded,
+        so an invoice that passed its due date would otherwise keep saying "sent"."""
+        paid = self.amount_paid
+        if paid >= self.total_amount and self.total_amount > 0:
+            return InvoiceStatus.PAID
+        if self.due_date < timezone.localdate():
+            return InvoiceStatus.OVERDUE
+        if paid > 0:
+            return InvoiceStatus.PARTIAL
+        return InvoiceStatus.SENT if self.invoice_sent else InvoiceStatus.DRAFT
+
+    @property
+    def effective_status_display(self):
+        return InvoiceStatus(self.effective_status).label
+
     def update_payment_status(self):
         paid = self.amount_paid
         if paid <= 0:
