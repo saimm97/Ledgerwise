@@ -1,5 +1,6 @@
 from django.db import models
 import uuid
+import datetime
 from enum import StrEnum
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import Group
@@ -501,3 +502,119 @@ class TaxSlab(models.Model):
 
     def __str__(self):
         return f"{self.tax_year}: from {self.lower_bound} = {self.fixed_tax} + {self.rate}%"
+
+
+class LeaveType(models.Model):
+    """A kind of leave a company offers. annual_quota is in days; empty means no limit (unpaid leave)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey("operations.Company", on_delete=models.CASCADE, related_name="leave_types")
+    name = models.CharField(max_length=60)
+    annual_quota = models.DecimalField(
+        max_digits=5, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text="Days per year. Leave empty for no limit.",
+    )
+    is_paid = models.BooleanField(default=True, help_text="Unpaid leave is deducted from salary.")
+    carry_forward = models.BooleanField(default=False, help_text="Unused days from last year are added to this year.")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ("company", "name")
+
+    def __str__(self):
+        return self.name
+
+
+class LeaveQuotaOverride(models.Model):
+    """A different yearly quota for one employee, leave type and year."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="leave_overrides")
+    leave_type = models.ForeignKey(LeaveType, on_delete=models.CASCADE, related_name="overrides")
+    year = models.PositiveSmallIntegerField()
+    days = models.DecimalField(max_digits=5, decimal_places=1, validators=[MinValueValidator(Decimal("0"))])
+
+    class Meta:
+        unique_together = ("employee", "leave_type", "year")
+
+    def clean(self):
+        if self.employee_id and self.leave_type_id and self.employee.company_id != self.leave_type.company_id:
+            raise ValidationError("The leave type belongs to another company.")
+
+    def __str__(self):
+        return f"{self.employee} {self.leave_type} {self.year}: {self.days}"
+
+
+class Holiday(models.Model):
+    """A company holiday. It does not count as a leave day."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey("operations.Company", on_delete=models.CASCADE, related_name="holidays")
+    date = models.DateField()
+    name = models.CharField(max_length=100)
+
+    class Meta:
+        ordering = ["date"]
+        unique_together = ("company", "date")
+
+    def __str__(self):
+        return f"{self.name} ({self.date})"
+
+
+class LeaveStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    CANCELLED = "cancelled", "Cancelled"
+
+
+class LeaveRequest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="leave_requests")
+    leave_type = models.ForeignKey(LeaveType, on_delete=models.PROTECT, related_name="requests")
+    start_date = models.DateField()
+    end_date = models.DateField()
+    half_day = models.BooleanField(default=False, help_text="Only for a single day.")
+    days = models.DecimalField(max_digits=5, decimal_places=1, editable=False, default=0)
+    reason = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=10, choices=LeaveStatus.choices, default=LeaveStatus.PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="decided_leaves")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True)
+    # Set once an unpaid leave has been taken off a payslip, so it is deducted only once.
+    deducted_in = models.ForeignKey(PayrollItem, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="leave_deductions")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+
+    def clean(self):
+        from workforce.leave import count_leave_days
+        if not (self.start_date and self.end_date and self.employee_id and self.leave_type_id):
+            return
+        if self.employee.company_id != self.leave_type.company_id:
+            raise ValidationError("The leave type belongs to another company.")
+        if self.end_date < self.start_date:
+            raise ValidationError("The end date cannot be before the start date.")
+        if self.start_date.year != self.end_date.year:
+            raise ValidationError("A request cannot run across two years. Please make one request for each year.")
+        if self.half_day and self.start_date != self.end_date:
+            raise ValidationError("A half day must be a single day.")
+        self.days = count_leave_days(self.employee.company, self.start_date, self.end_date, self.half_day)
+        if self.days <= 0:
+            raise ValidationError("These dates are all weekends or holidays, so there is nothing to take off.")
+        if self.status in (LeaveStatus.PENDING, LeaveStatus.APPROVED):
+            clash = LeaveRequest.objects.filter(
+                employee=self.employee, status__in=(LeaveStatus.PENDING, LeaveStatus.APPROVED),
+                start_date__lte=self.end_date, end_date__gte=self.start_date,
+            ).exclude(pk=self.pk)
+            if clash.exists():
+                raise ValidationError("You already have a leave request on some of these dates.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.employee} {self.leave_type} {self.start_date} to {self.end_date}"
