@@ -248,9 +248,6 @@ class Command(BaseCommand):
                 else:
                     run = PayrollRun.objects.create(company=company, period_start=start, period_end=end, created_by=user)
                     generate_payroll(run)
-                    for item in run.items.all():
-                        item.deductions = (item.gross_pay * Decimal("0.12")).quantize(Decimal("0.01"))
-                        item.save()
 
         if not ProjectPaymentInvoice.objects.filter(company=company, issue_date__lt=ago(70)).exists():
             for no, proj, amount, issued in (

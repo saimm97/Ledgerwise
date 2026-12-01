@@ -2,7 +2,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin
 from django.conf import settings
-from .models import EmployeeProfile, Timesheet, PayrollRun, PayrollItem, TimesheetStatus, PayrollRunStatus
+from .models import Allowance, EmployeeRecovery, TaxSlab, PayrollItemLine, EmployeeProfile, Timesheet, PayrollRun, PayrollItem, TimesheetStatus, PayrollRunStatus
 from operations.models import Project
 from accounts.models import Role
 from workforce.services import generate_payroll 
@@ -11,8 +11,37 @@ from django.http import HttpResponse
 from .forms import EmployeeProfileForm
 
 
+class AllowanceInline(admin.TabularInline):
+    model = Allowance
+    extra = 0
+
+
+class RecoveryInline(admin.TabularInline):
+    model = EmployeeRecovery
+    extra = 0
+
+
+class PayrollItemLineInline(admin.TabularInline):
+    model = PayrollItemLine
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TaxSlab)
+class TaxSlabAdmin(admin.ModelAdmin):
+    list_display = ("tax_year", "lower_bound", "fixed_tax", "rate", "is_active")
+    list_filter = ("tax_year", "is_active")
+
+
 @admin.register(EmployeeProfile)
 class EmployeeProfileAdmin(admin.ModelAdmin):
+    inlines = [AllowanceInline, RecoveryInline]
     form = EmployeeProfileForm
     list_display = ("user", "company", "role", "job_title", "employment_type", "salary_type")
     list_filter = ("company", "role", "employment_type", "salary_type")
