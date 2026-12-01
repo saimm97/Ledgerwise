@@ -23,7 +23,7 @@
       <td>{{ invoice.total_amount }}</td>
       <td>{{ invoice.amount_paid }}</td>
       <td>{{ invoice.balance_due }}</td>
-      <td>{{ invoice.status }}</td>
+      <td>{{ invoice.effective_status_display }}</td>
       <td>
         <a href="{% url 'project-invoice-payments' invoice.id %}" class="btn btn-sm btn-info">View Payments</a>
         <a href="{% url 'project-payment-add' invoice.id %}" class="btn btn-sm btn-success">Add Payment</a>
