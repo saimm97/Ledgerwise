@@ -75,6 +75,13 @@ class Project(models.Model):
         choices=[(s.value, s.value) for s in ProjectStatus],
         default=ProjectStatus.PLANNED.value,
     )
+
+    class Meta:
+        permissions = [
+            ("view_all_projects", "Can see every project in the company"),
+            ("assign_employees", "Can assign any employee to any project"),
+        ]
+
     def __str__(self):
         return self.name
 

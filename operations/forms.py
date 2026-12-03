@@ -63,3 +63,18 @@ class EmployeeProjectForm(forms.ModelForm):
             self.fields['employee'].queryset = EmployeeProfile.objects.filter(company=company)
         else:
             self.fields['employee'].queryset = EmployeeProfile.objects.none()
+
+
+class AssignmentForm(forms.Form):
+    """Employee, project and role: the choices are limited to the user's own company."""
+    employee = forms.ModelChoiceField(queryset=EmployeeProfile.objects.none())
+    project = forms.ModelChoiceField(queryset=Project.objects.none())
+    role_in_project = forms.CharField(max_length=100)
+
+    def __init__(self, *args, company=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if company:
+            self.fields["employee"].queryset = EmployeeProfile.objects.filter(
+                company=company, is_active=True).select_related("user")
+            self.fields["project"].queryset = Project.objects.filter(company=company)
+
