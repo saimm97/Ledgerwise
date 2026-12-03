@@ -16,6 +16,14 @@
 </div>
 {% endblock %}
 
+{% block extra_js %}
+{% if charts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{{ chart_specs|json_script:"chart-data" }}
+<script src="{% static 'js/charts.js' %}"></script>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 
 <section class="card card-hero mb-4" style="padding:28px 30px;">
@@ -27,6 +35,26 @@
     </div>
   </div>
 </section>
+
+{% if charts.sees_money %}
+<div class="grid grid-4 mb-4">
+  <div class="kpi"><p class="kpi-label">Revenue this month</p><p class="kpi-value">{{ kpis.revenue_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Confirmed payments</p></div>
+  <div class="kpi accent-amber"><p class="kpi-label">Expenses this month</p><p class="kpi-value">{{ kpis.expenses_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Approved only</p></div>
+  <div class="kpi accent-blue"><p class="kpi-label">Net this month</p><p class="kpi-value">{{ kpis.net_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Revenue minus expenses</p></div>
+  <div class="kpi accent-teal"><p class="kpi-label">Hours logged this month</p><p class="kpi-value">{{ kpis.hours_month|floatformat:0 }}<small>h</small></p><p class="kpi-sub">All projects</p></div>
+</div>
+<div class="grid grid-chart mb-4">
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Cash flow</p><p class="card-subtitle">Revenue and expenses, last 6 months ({{ company.currency }})</p></div></div><div class="chart-box tall"><canvas id="chart-cashflow"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p><p class="card-subtitle">Approved expenses</p></div></div><div class="chart-box tall"><canvas id="chart-categories"></canvas></div></div>
+</div>
+{% endif %}
+<div class="grid {% if charts.sees_money %}grid-3{% else %}grid-chart{% endif %} mb-4">
+  {% if charts.sees_money %}
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Budget vs spend</p><p class="card-subtitle">Largest projects</p></div></div><div class="chart-box"><canvas id="chart-budget"></canvas></div></div>
+  {% endif %}
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">Last 6 months</p></div></div><div class="chart-box"><canvas id="chart-hours"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Projects by status</p></div></div><div class="chart-box"><canvas id="chart-status"></canvas></div></div>
+</div>
 
 <div class="grid grid-3 mb-4">
 

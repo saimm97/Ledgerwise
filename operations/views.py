@@ -85,6 +85,23 @@ class ProjectDetailView(SecureViewMixin, DetailView):
 
         context["can_manage"] = user_manages_project(user, project)
         context["can_see_finances"] = user_sees_project_finances(user, project)
+        from Ledgerwise import analytics
+        context["hours_chart"] = analytics.hours_by_month(Timesheet.objects.filter(project=project))
+        if context["can_see_finances"]:
+            context["spend_chart"] = analytics.project_spend(project)
+            context["category_chart"] = analytics.expense_by_category(Expense.objects.filter(project=project))
+        h = context["hours_chart"]
+        specs = [{"id": "chart-proj-hours", "type": "bar", "labels": h["labels"], "unit": "h",
+                  "datasets": [{"label": "Hours", "data": h["hours"], "color": "--chart-3"}]}]
+        if context["can_see_finances"]:
+            sp, ca = context["spend_chart"], context["category_chart"]
+            specs += [
+                {"id": "chart-proj-spend", "type": "line", "labels": sp["labels"], "datasets": [
+                    {"label": "Cumulative spend", "data": sp["spent"], "color": "--chart-1", "fill": True},
+                    {"label": "Budget", "data": sp["budget"], "color": "--chart-4", "dash": True}]},
+                {"id": "chart-proj-cats", "type": "doughnut", "labels": ca["labels"], "datasets": [{"data": ca["values"]}]},
+            ]
+        context["chart_specs"] = specs
         if context["can_manage"]:
             context.setdefault("employee_project_form", EmployeeProjectForm(company=project.company))
         return context

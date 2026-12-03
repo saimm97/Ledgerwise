@@ -1,91 +1,131 @@
 {% extends "base.html" %}
+{% load static %}
+{% block title %}{{ project.name }}{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{{ chart_specs|json_script:"chart-data" }}
+<script src="{% static 'js/charts.js' %}"></script>
+{% endblock %}
+
 {% block content %}
+{% with cur=project.company.currency %}
 
-<div class="container">
-
-    <div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Project: {{ project.name }}</h1></div>{% if can_see_finances %}<a href="{% url 'project_timeline' project.id %}" class="btn btn-primary">Monthly hours &amp; invoices</a>{% endif %}</div></div>
-
-    <div class="card mb-3">
-        <p><strong>Company:</strong> {{ project.company.name }}</p>
-        <p><strong>Status:</strong> {{ project.status|title }}</p>
-        <p><strong>Budget:</strong> {{ project.budget }}</p>
-        <p><strong>Total Approved Expenses:</strong> {{ total_approved_expenses }}</p>
-        <p>
-    <strong>Profit/Loss Percentage:</strong>
-    {% if profit_loss_percentage >= 0 %}
-        <span class="profit">{{ profit_loss_percentage }}%</span>
-    {% else %}
-        <span class="loss">{{ profit_loss_percentage }}%</span>
-    {% endif %}
-</p>
-        <p><strong>Total Hours Logged:</strong> {{ total_hours|floatformat:2 }}</p>
-        <p><strong>Start Date:</strong> {{ project.start_date }}</p>
-        <p><strong>End Date:</strong> {{ project.end_date }}</p>
-
-        <p><strong>Project Manager:</strong>
-            {% if project.project_manager %}
-                {{ project.project_manager }}
-            {% else %}
-                <span class="text-muted">Not Assigned</span>
-            {% endif %}
-        </p>
-
-        <p><strong>Client:</strong>
-            {% if project.client %}
-                {{ project.client.name }}
-            {% else %}
-                <span class="text-muted">No Client</span>
-            {% endif %}
-        </p>
+<section class="detail-hero">
+  <div class="detail-hero-row">
+    <div>
+      <span class="badge">{{ project.status|title }}</span>
+      <h1 style="margin-top:10px;">{{ project.name }}</h1>
+      {% if project.description %}<p>{{ project.description }}</p>{% endif %}
     </div>
-
-    <h3>Assigned Employees</h3>
-
-    <div class="card">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Employee</th>
-                    <th>Role in Project</th>
-                    <th class="text-right">Hours logged</th>
-                    <th class="text-right">Approved</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for assignment, hours, approved in assignments %}
-                <tr>
-                    <td>{{ assignment.employee }}</td>
-                    <td>{{ assignment.role_in_project }}</td>
-                    <td class="text-right">{{ hours|floatformat:2 }}</td>
-                    <td class="text-right">{{ approved|floatformat:2 }}</td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="4">No employees assigned to this project.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="btn-group">
+      <a href="{% url 'company_projects' project.company_id %}" class="btn btn-sm">All projects</a>
+      {% if can_see_finances %}<a href="{% url 'project_timeline' project.id %}" class="btn btn-sm">Monthly hours &amp; invoices</a>{% endif %}
     </div>
+  </div>
+  <div class="detail-meta">
+    <span>Client: <b>{% if project.client %}{{ project.client.name }}{% else %}None{% endif %}</b></span>
+    <span>Manager: <b>{% if project.project_manager %}{{ project.project_manager.user.get_full_name|default:project.project_manager.user.email }}{% else %}Not assigned{% endif %}</b></span>
+    <span>{{ project.start_date|date:"d M Y" }} to {% if project.end_date %}{{ project.end_date|date:"d M Y" }}{% else %}open ended{% endif %}</span>
+  </div>
+</section>
 
+<div class="grid grid-4 mb-4">
+  <div class="stat-card">
+    <div class="stat-icon primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></div>
+    <div class="stat-info">
+      <p class="stat-label">Budget</p>
+      <p class="stat-value">{{ project.budget|floatformat:0 }}</p>
+      <p class="text-muted text-small">{{ cur }}</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div>
+    <div class="stat-info">
+      <p class="stat-label">Approved expenses</p>
+      <p class="stat-value">{{ total_approved_expenses|floatformat:0 }}</p>
+      <div class="meter">
+        <div class="progress"><span style="width: {% widthratio total_approved_expenses project.budget 100 %}%"></span></div>
+        <div class="meter-label"><span>{% widthratio total_approved_expenses project.budget 100 %}% of budget used</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon {% if profit_loss_percentage >= 0 %}green{% else %}red{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div>
+    <div class="stat-info">
+      <p class="stat-label">Profit / loss</p>
+      <p class="stat-value {% if profit_loss_percentage >= 0 %}profit{% else %}loss{% endif %}">{{ profit_loss_percentage }}%</p>
+      <p class="text-muted text-small">of budget left</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+    <div class="stat-info">
+      <p class="stat-label">Hours logged</p>
+      <p class="stat-value">{{ total_hours|floatformat:0 }}</p>
+      <p class="text-muted text-small">all time</p>
+    </div>
+  </div>
 </div>
 
-{% if can_manage %}
+<div class="grid grid-chart mb-4">
+  {% if can_see_finances %}
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend against budget</p><p class="card-subtitle">Cumulative approved expenses, last 6 months</p></div></div><div class="chart-box"><canvas id="chart-proj-spend"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p></div></div><div class="chart-box"><canvas id="chart-proj-cats"></canvas></div></div>
+  {% endif %}
+  <div class="card chart-card" {% if not can_see_finances %}style="grid-column:1/-1"{% endif %}><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">Last 6 months</p></div></div><div class="chart-box"><canvas id="chart-proj-hours"></canvas></div></div>
+</div>
 
-<h4>Assign Employee to Project</h4>
-<form method="post" class="mb-3">
-    {% csrf_token %}
-    <div class="row g-3">
-        <div class="col-md-6">
-            {{ employee_project_form.employee.label_tag }}
-            {{ employee_project_form.employee }}
-        </div>
-        <div class="col-md-6">
-            {{ employee_project_form.role_in_project.label_tag }}
-            {{ employee_project_form.role_in_project }}
-        </div>
+<div class="detail-grid">
+  <div class="card">
+    <div class="card-header">
+      <div><h2 class="card-title">Team</h2><p class="card-subtitle">{{ assignments|length }} assigned</p></div>
     </div>
-    <button type="submit" class="btn btn-primary mt-2">Assign Employee</button>
-</form>
-{% endif %}
+    <div class="table-wrapper"><table class="table">
+      <thead><tr><th>Employee</th><th>Role in project</th><th class="text-right">Hours logged</th><th class="text-right">Approved</th></tr></thead>
+      <tbody>
+        {% for assignment, hours, approved in assignments %}
+        <tr>
+          <td><span class="person"><span class="avatar">{{ assignment.employee.user.get_full_name|default:assignment.employee.user.email|slice:":1"|upper }}</span>
+            <span>{{ assignment.employee.user.get_full_name|default:assignment.employee.user.email }}<small>{{ assignment.employee.job_title }}</small></span></span></td>
+          <td>{{ assignment.role_in_project }}</td>
+          <td class="text-right">{{ hours|floatformat:2 }}</td>
+          <td class="text-right">{{ approved|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-muted">No employees are assigned to this project yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="grid" style="gap:18px;">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Details</h2></div>
+      <dl class="kv-list">
+        <div><dt>Company</dt><dd>{{ project.company.name }}</dd></div>
+        <div><dt>Status</dt><dd>{{ project.status|title }}</dd></div>
+        <div><dt>Client</dt><dd>{% if project.client %}{{ project.client.name }}{% else %}<span class="text-muted">None</span>{% endif %}</dd></div>
+        <div><dt>Project manager</dt><dd>{% if project.project_manager %}{{ project.project_manager.user.get_full_name|default:project.project_manager.user.email }}{% else %}<span class="text-muted">Not assigned</span>{% endif %}</dd></div>
+        <div><dt>Start date</dt><dd>{{ project.start_date|date:"d M Y" }}</dd></div>
+        <div><dt>End date</dt><dd>{% if project.end_date %}{{ project.end_date|date:"d M Y" }}{% else %}<span class="text-muted">Open ended</span>{% endif %}</dd></div>
+      </dl>
+    </div>
+
+    {% if can_manage %}
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Assign an employee</h2></div>
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        {{ employee_project_form.non_field_errors }}
+        <div>{{ employee_project_form.employee.label_tag }}{{ employee_project_form.employee }}{{ employee_project_form.employee.errors }}</div>
+        <div>{{ employee_project_form.role_in_project.label_tag }}{{ employee_project_form.role_in_project }}{{ employee_project_form.role_in_project.errors }}</div>
+        <button type="submit" class="btn btn-primary">Assign employee</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endwith %}
 {% endblock %}

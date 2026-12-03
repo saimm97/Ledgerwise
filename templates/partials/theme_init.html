@@ -1,8 +1,8 @@
 <script>
-  /* Apply the saved theme before first paint so there is no flash. Dark is the default. */
+  /* Apply the saved theme before first paint so there is no flash. Light is the default. */
   (function () {
-    var t = 'dark';
-    try { t = localStorage.getItem('lw-theme') || 'dark'; } catch (e) {}
+    var t = 'light';
+    try { t = localStorage.getItem('lw-theme') || 'light'; } catch (e) {}
     document.documentElement.setAttribute('data-theme', t);
   })();
   function toggleTheme() {
