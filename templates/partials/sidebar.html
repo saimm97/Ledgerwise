@@ -26,6 +26,14 @@
         Projects
       </a>
     </div>
+{% if perms.operations.assign_employees %}
+    <div class="nav-item">
+      <a href="{% url 'project_assignments' %}" class="nav-link{% if u == "project_assignments" %} active{% endif %}"{% if u == "project_assignments" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0M19 8v6M16 11h6"/></svg></span>
+        Assignments
+      </a>
+    </div>
+{% endif %}
 {% endif %}
 
     <div class="nav-section">Finance</div>
@@ -134,7 +142,7 @@
   <div class="sidebar-footer">
   {% if request.user.is_authenticated %}
     <a href="{% url 'profile' %}" class="sidebar-user">
-      <div class="user-avatar" aria-hidden="true">{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}</div>
+      <div class="user-avatar" aria-hidden="true">{% if request.user.avatar %}<img src="{{ request.user.avatar_url }}" alt="" style="width:100%;height:100%;border-radius:inherit;object-fit:cover;">{% else %}{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}{% endif %}</div>
       <div class="user-info">
         <div class="user-name">{{ request.user.get_full_name|default:request.user.username }}</div>
         <div class="user-role">{% if request.user.employee_profile %}{{ request.user.employee_profile.job_title }}{% else %}Employee{% endif %}</div>

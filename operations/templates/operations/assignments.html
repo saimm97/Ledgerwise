@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Project assignments{% endblock %}
+{% block page_name %}Project assignments{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">Project assignments</h1>
+      <p class="page-subtitle">Put any employee on any project. People only see the projects they are on.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+  <div class="card-header"><div><p class="card-title">Assign an employee</p></div></div>
+  <form method="post" class="card-body inline-form">
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ form.employee.id_for_label }}">Employee</label>
+      {{ form.employee }}
+      {{ form.employee.errors }}
+    </div>
+    <div class="field">
+      <label for="{{ form.project.id_for_label }}">Project</label>
+      {{ form.project }}
+      {{ form.project.errors }}
+    </div>
+    <div class="field">
+      <label for="{{ form.role_in_project.id_for_label }}">Role on the project</label>
+      {{ form.role_in_project }}
+      {{ form.role_in_project.errors }}
+    </div>
+    <button type="submit" class="btn btn-primary">Assign</button>
+  </form>
+</div>
+
+{% for project in projects %}
+<div class="card mb-4">
+  <div class="card-header">
+    <div>
+      <p class="card-title"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></p>
+      <p class="card-subtitle">{{ project.employee_assignments.all|length }} assigned &middot; {{ project.status|title }}</p>
+    </div>
+  </div>
+  <div class="table-wrapper" style="border:none;">
+    <table>
+      <thead><tr><th>Employee</th><th>Role on the project</th><th></th></tr></thead>
+      <tbody>
+        {% for a in project.employee_assignments.all %}
+        <tr>
+          <td>{{ a.employee.user.get_full_name|default:a.employee.user.username }}</td>
+          <td class="td-muted">{{ a.role_in_project }}</td>
+          <td style="text-align:right;">
+            <form method="post" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" name="remove" value="{{ a.id }}" class="btn btn-sm btn-danger">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-muted" style="padding:20px;">Nobody is assigned yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% empty %}
+<p class="text-muted">There are no projects yet.</p>
+{% endfor %}
+{% endblock %}

@@ -43,6 +43,18 @@
     el.classList.add('fade-out');
     el.addEventListener('animationend', function () { el.remove(); });
   }
+  /* A table row with data-href opens that page when clicked (links and buttons inside keep working). */
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('tr[data-href]');
+    if (!row || e.target.closest('a, button, input, select, textarea, label')) return;
+    if (window.getSelection && String(window.getSelection())) return;
+    if (e.metaKey || e.ctrlKey) { window.open(row.dataset.href, '_blank'); return; }
+    window.location.href = row.dataset.href;
+  });
+  document.addEventListener('keydown', function (e) {
+    var row = e.target.closest && e.target.closest('tr[data-href]');
+    if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); window.location.href = row.dataset.href; }
+  });
   document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alert) {
     var delay = parseInt(alert.dataset.autoDismiss) || 4000;
     setTimeout(function () { dismissAlert(alert); }, delay);

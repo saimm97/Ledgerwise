@@ -143,8 +143,8 @@
       </thead>
       <tbody>
         {% for project in active_projects %}
-        <tr>
-          <td style="font-weight:500;">{{ project.name }}</td>
+        <tr data-href="{% url 'project_detail' project.id %}" tabindex="0">
+          <td style="font-weight:500;"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></td>
           <td>
             {% with mgr=project.project_manager.user.get_full_name %}
             {% if mgr %}

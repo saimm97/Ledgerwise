@@ -28,7 +28,7 @@
             </thead>
             <tbody>
                 {% for project in projects %}
-                <tr>
+                <tr data-href="{% url 'project_detail' project.id %}" tabindex="0">
                     <td>{{ project.name }}</td>
                     <td>
                         <span class="badge badge-status" data-status="{{ project.status|lower }}">

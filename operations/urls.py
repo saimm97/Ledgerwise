@@ -1,6 +1,6 @@
 from django.urls import path
 from . import views
-from .views import CompanyProjectListView, ProjectDetailView, ProjectTimelineView
+from .views import AssignmentsView, CompanyProjectListView, ProjectDetailView, ProjectTimelineView
 
 urlpatterns = [
     path(
@@ -18,5 +18,6 @@ urlpatterns = [
         ProjectTimelineView.as_view(),
         name="project_timeline",
     ),
+    path("assignments/", AssignmentsView.as_view(), name="project_assignments"),
     path('project/add/', views.ProjectCreateView.as_view(), name='project_add'),
 ]

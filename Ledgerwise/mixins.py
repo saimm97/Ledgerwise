@@ -13,16 +13,43 @@ from functools import wraps
 from django.contrib.auth.mixins import AccessMixin
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 
 # The existing menus show finance and payroll pages to anyone holding this permission,
 # so the server enforces the same rule. Swap it here if a dedicated permission is added later.
 FINANCE_MANAGER_PERM = "workforce.add_payrollrun"
 MANAGE_PROJECT_PERM = "operations.change_project"
+VIEW_ALL_PROJECTS_PERM = "operations.view_all_projects"
+ASSIGN_EMPLOYEES_PERM = "operations.assign_employees"
 
 
 def get_profile(user):
     """The user's EmployeeProfile, or None when they do not have one."""
     return getattr(user, "employee_profile", None)
+
+
+def sees_all_projects(user):
+    """Finance, project administrators and HR see every project; everyone else sees only their own."""
+    return any(user.has_perm(p) for p in (VIEW_ALL_PROJECTS_PERM, MANAGE_PROJECT_PERM, FINANCE_MANAGER_PERM))
+
+
+def visible_projects(user):
+    """Projects this user may open: all of the company's for admins, otherwise managed or assigned ones."""
+    from operations.models import EmployeeProject, Project
+
+    projects = Project.objects.filter(company_id=user.company_id)
+    if sees_all_projects(user):
+        return projects
+    profile = get_profile(user)
+    if profile is None:
+        return projects.none()
+    assigned = EmployeeProject.objects.filter(employee=profile).values("project_id")
+    return projects.filter(Q(project_manager=profile) | Q(pk__in=assigned))
+
+
+def user_can_assign(user, project):
+    """The project manager, anyone allowed to change projects, and HR (assign_employees)."""
+    return user_manages_project(user, project) or user.has_perm(ASSIGN_EMPLOYEES_PERM)
 
 
 def user_manages_project(user, project):

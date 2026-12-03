@@ -6,17 +6,21 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce, TruncMonth
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
+from django.views.generic import TemplateView
 from django.views.generic import CreateView, DetailView
 
 from finance.models import Expense
 from Ledgerwise.mixins import (
     SecureViewMixin,
+    ASSIGN_EMPLOYEES_PERM,
+    user_can_assign,
     user_manages_project,
     user_sees_project_finances,
+    visible_projects,
 )
 
-from .forms import EmployeeProjectForm, ProjectWithClientForm
+from .forms import AssignmentForm, EmployeeProjectForm, ProjectWithClientForm
 from .models import Client, Company, EmployeeProject, Project
 
 
@@ -33,7 +37,7 @@ class CompanyProjectListView(SecureViewMixin, DetailView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         projects = list(
-            self.object.projects.select_related("project_manager__user", "client")
+            visible_projects(user).select_related("project_manager__user", "client")
             .prefetch_related("employee_assignments__employee")
         )
         context["projects"] = projects
@@ -48,7 +52,7 @@ class ProjectDetailView(SecureViewMixin, DetailView):
     context_object_name = "project"
 
     def get_queryset(self):
-        return Project.objects.filter(company=self.request.user.company_id).select_related(
+        return visible_projects(self.request.user).select_related(
             "company", "project_manager__user", "client"
         )
 
@@ -102,15 +106,16 @@ class ProjectDetailView(SecureViewMixin, DetailView):
                 {"id": "chart-proj-cats", "type": "doughnut", "labels": ca["labels"], "datasets": [{"data": ca["values"]}]},
             ]
         context["chart_specs"] = specs
-        if context["can_manage"]:
+        context["can_assign"] = user_can_assign(user, project)
+        if context["can_assign"]:
             context.setdefault("employee_project_form", EmployeeProjectForm(company=project.company))
         return context
 
     def post(self, request, *args, **kwargs):
-        """Assign an employee. Only the project's manager (or someone allowed to change projects) may."""
+        """Assign an employee. The project manager, project administrators and HR may."""
         self.object = self.get_object()
-        if not user_manages_project(request.user, self.object):
-            raise PermissionDenied("Only the project manager can assign employees.")
+        if not user_can_assign(request.user, self.object):
+            raise PermissionDenied("You are not allowed to assign employees to this project.")
 
         form = EmployeeProjectForm(request.POST, company=self.object.company)
         if not form.is_valid():
@@ -128,6 +133,39 @@ class ProjectDetailView(SecureViewMixin, DetailView):
         else:
             messages.info(request, "That employee is already assigned to this project.")
         return redirect("project_detail", pk=self.object.pk)
+
+
+class AssignmentsView(SecureViewMixin, TemplateView):
+    """HR's screen: put any employee of the company on any project, or take them off."""
+    template_name = "operations/assignments.html"
+    required_perm = ASSIGN_EMPLOYEES_PERM
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        company = self.company
+        context["form"] = kwargs.get("form") or AssignmentForm(company=company)
+        context["projects"] = (
+            Project.objects.filter(company=company).select_related("project_manager__user")
+            .prefetch_related("employee_assignments__employee__user").order_by("name")
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        company = self.company
+        if "remove" in request.POST:
+            assignment = get_object_or_404(
+                EmployeeProject, pk=request.POST["remove"], project__company=company)
+            assignment.delete()
+            messages.success(request, "Removed from the project.")
+            return redirect("project_assignments")
+        form = AssignmentForm(request.POST, company=company)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        _, created = EmployeeProject.objects.get_or_create(
+            project=form.cleaned_data["project"], employee=form.cleaned_data["employee"],
+            defaults={"role_in_project": form.cleaned_data["role_in_project"]})
+        messages.success(request, "Assigned." if created else "That person is already on this project.")
+        return redirect("project_assignments")
 
 
 class ProjectCreateView(SecureViewMixin, CreateView):
@@ -182,7 +220,7 @@ class ProjectTimelineView(SecureViewMixin, DetailView):
     context_object_name = "project"
 
     def get_queryset(self):
-        return Project.objects.filter(company=self.request.user.company_id).select_related("client", "company")
+        return visible_projects(self.request.user).select_related("client", "company")
 
     def get_object(self, queryset=None):
         project = super().get_object(queryset)

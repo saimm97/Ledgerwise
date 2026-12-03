@@ -29,6 +29,16 @@ class User(AbstractUser):
 
 
     
+    avatar = models.ImageField(upload_to="avatars/", blank=True)
+
+    @property
+    def avatar_url(self):
+        """Private URL of the profile picture ('' when there is none). The file name changes on every upload."""
+        if not self.avatar:
+            return ""
+        from django.urls import reverse
+        return f"{reverse('avatar', args=[self.pk])}?v={self.avatar.name.rsplit('-', 1)[-1].split('.')[0]}"
+
     def __str__(self):
         return self.email
 
