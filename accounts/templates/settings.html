@@ -14,8 +14,16 @@
 </div>
 {% endblock %}
 
+{% block extra_css %}
+<style>
+  .pw-help ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+  .pw-help li::before { content: "·"; margin-right: 6px; color: var(--primary); font-weight: 800; }
+  .card-body form .btn-group, .card-body > form > .btn { margin-top: 6px; }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="grid grid-2" style="max-width:920px;align-items:start;">
+<div class="grid grid-2" style="max-width:980px;align-items:start;gap:24px;">
 
   <div class="card">
     <div class="card-header"><div><p class="card-title">Profile picture</p><p class="card-subtitle">JPG, PNG or WebP, up to 3 MB</p></div></div>
@@ -28,8 +36,9 @@
       </div>
       <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        <div class="field">
-          <input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required>
+        <div class="form-group">
+          <label class="form-label" for="id_picture">Choose a picture</label>
+          <input type="file" id="id_picture" name="picture" accept="image/png,image/jpeg,image/webp" required class="form-control" style="padding:9px 12px;">
           {{ avatar_form.picture.errors }}
         </div>
         <div class="btn-group">
@@ -45,11 +54,11 @@
     <form method="post" class="card-body">
       {% csrf_token %}
       {% for field in password_form %}
-      <div class="field">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      <div class="form-group">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% for error in field.errors %}<p class="text-danger text-small">{{ error }}</p>{% endfor %}
-        {% if field.help_text and field.name == "new_password1" %}<div class="text-muted text-small">{{ field.help_text|safe }}</div>{% endif %}
+        {% if field.help_text and field.name == "new_password1" %}<div class="form-text pw-help">{{ field.help_text|safe }}</div>{% endif %}
       </div>
       {% endfor %}
       <button type="submit" name="change_password" value="1" class="btn btn-primary">Change password</button>

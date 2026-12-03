@@ -203,6 +203,8 @@ def settings_view(request):
                 avatar_form.save(request.user)
                 messages.success(request, "Profile picture updated.")
                 return redirect("settings")
+    for field in password_form.fields.values():
+        field.widget.attrs["class"] = "form-control"
     return render(request, "settings.html", {"password_form": password_form, "avatar_form": avatar_form})
 
 

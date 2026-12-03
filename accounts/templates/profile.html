@@ -1,14 +1,21 @@
 {% extends "base.html" %}
 
-{% block content %}
+{% block title %}My profile{% endblock %}
+{% block page_name %}My profile{% endblock %}
+
+{% block page_header %}
 <div class="page-header">
   <div class="page-header-row">
     <div>
       <h1 class="page-title">My Profile</h1>
       <p class="page-subtitle">Your account and employment details</p>
     </div>
+    <div class="page-actions"><a href="{% url 'settings' %}" class="btn btn-primary">Account settings</a></div>
   </div>
 </div>
+{% endblock %}
+
+{% block content %}
 
 <div class="grid grid-2" style="max-width:860px; align-items:start;">
 
@@ -37,8 +44,6 @@
       </div>
     </div>
   </div>
-
-  <div style="grid-column:1/-1;"><a href="{% url 'settings' %}" class="btn btn-sm">Account settings: password and picture</a></div>
 
   <!-- Employment Card -->
   {% if request.user.employee_profile %}
