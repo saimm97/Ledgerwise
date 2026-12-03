@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
+from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -116,7 +117,51 @@ def dashboard_view(request):
         "active_projects": active_projects,
         "active_projects_count": active_projects.count(),
     }
+    context.update(_dashboard_charts(request.user, company, active_projects))
     return render(request, "dashboard.html", context)
+
+
+def _dashboard_charts(user, company, active_projects):
+    """Numbers for the dashboard charts. Money charts are only built for people who may see finances."""
+    from Ledgerwise import analytics
+    from Ledgerwise.mixins import FINANCE_MANAGER_PERM
+    from finance.models import Expense
+    from workforce.models import Timesheet
+
+    sees_money = user.has_perm(FINANCE_MANAGER_PERM)
+    data = {"sees_money": sees_money, "hours": analytics.hours_by_month(Timesheet.objects.filter(project__company=company))}
+    by_status = {}
+    for status, count in company.projects.values_list("status").annotate(n=Count("id")).order_by():
+        by_status[status] = count
+    data["project_status"] = {"labels": [k.title() for k in by_status], "values": list(by_status.values())}
+    kpis = {"hours_month": data["hours"]["hours"][-1]}
+    if sees_money:
+        data["cashflow"] = analytics.company_cashflow(company)
+        data["categories"] = analytics.expense_by_category(Expense.objects.filter(company=company))
+        data["budget"] = analytics.budget_usage(company.projects.all())
+        kpis["revenue_month"] = data["cashflow"]["revenue"][-1]
+        kpis["expenses_month"] = data["cashflow"]["expenses"][-1]
+        kpis["net_month"] = data["cashflow"]["net"][-1]
+    specs = [
+        {"id": "chart-hours", "type": "bar", "labels": data["hours"]["labels"], "unit": "h",
+         "datasets": [{"label": "Hours", "data": data["hours"]["hours"], "color": "--chart-3"}]},
+        {"id": "chart-status", "type": "doughnut", "labels": data["project_status"]["labels"],
+         "datasets": [{"data": data["project_status"]["values"]}]},
+    ]
+    if sees_money:
+        cf, cat, bud = data["cashflow"], data["categories"], data["budget"]
+        specs += [
+            {"id": "chart-cashflow", "type": "bar", "labels": cf["labels"], "datasets": [
+                {"label": "Revenue", "data": cf["revenue"], "color": "--chart-1"},
+                {"label": "Expenses", "data": cf["expenses"], "color": "--chart-4"},
+                {"label": "Net", "data": cf["net"], "type": "line", "color": "--chart-2"}]},
+            {"id": "chart-categories", "type": "doughnut", "labels": cat["labels"], "datasets": [{"data": cat["values"]}]},
+            {"id": "chart-budget", "type": "bar", "labels": bud["labels"], "datasets": [
+                {"label": "Budget", "data": bud["budget"], "color": "--chart-6"},
+                {"label": "Spent", "data": bud["spent"], "color": "--chart-1"}]},
+        ]
+    return {"charts": data, "kpis": kpis, "chart_specs": specs}
+
 
 class ProfileView(LoginRequiredMixin, DetailView):
     model = User
