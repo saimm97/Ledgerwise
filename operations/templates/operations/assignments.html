@@ -19,18 +19,18 @@
   <div class="card-header"><div><p class="card-title">Assign an employee</p></div></div>
   <form method="post" class="card-body inline-form">
     {% csrf_token %}
-    <div class="field">
-      <label for="{{ form.employee.id_for_label }}">Employee</label>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.employee.id_for_label }}">Employee</label>
       {{ form.employee }}
       {{ form.employee.errors }}
     </div>
-    <div class="field">
-      <label for="{{ form.project.id_for_label }}">Project</label>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.project.id_for_label }}">Project</label>
       {{ form.project }}
       {{ form.project.errors }}
     </div>
-    <div class="field">
-      <label for="{{ form.role_in_project.id_for_label }}">Role on the project</label>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.role_in_project.id_for_label }}">Role on the project</label>
       {{ form.role_in_project }}
       {{ form.role_in_project.errors }}
     </div>
