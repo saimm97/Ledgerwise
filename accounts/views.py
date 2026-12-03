@@ -7,12 +7,17 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView
 
+from accounts.forms import AvatarForm
 from accounts.models import User
+from Ledgerwise.mixins import visible_projects
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +113,8 @@ def dashboard_view(request):
         return render(request, "dashboard.html", context)
 
     active_employees = company.employees.filter(is_active=True)
-    active_projects = company.projects.filter(status="active")
+    my_projects = visible_projects(request.user)
+    active_projects = my_projects.filter(status="active").select_related("project_manager__user")
 
     context = {
         "company": company,
@@ -117,11 +123,11 @@ def dashboard_view(request):
         "active_projects": active_projects,
         "active_projects_count": active_projects.count(),
     }
-    context.update(_dashboard_charts(request.user, company, active_projects))
+    context.update(_dashboard_charts(request.user, company, my_projects))
     return render(request, "dashboard.html", context)
 
 
-def _dashboard_charts(user, company, active_projects):
+def _dashboard_charts(user, company, my_projects):
     """Numbers for the dashboard charts. Money charts are only built for people who may see finances."""
     from Ledgerwise import analytics
     from Ledgerwise.mixins import FINANCE_MANAGER_PERM
@@ -129,9 +135,9 @@ def _dashboard_charts(user, company, active_projects):
     from workforce.models import Timesheet
 
     sees_money = user.has_perm(FINANCE_MANAGER_PERM)
-    data = {"sees_money": sees_money, "hours": analytics.hours_by_month(Timesheet.objects.filter(project__company=company))}
+    data = {"sees_money": sees_money, "hours": analytics.hours_by_month(Timesheet.objects.filter(project__in=my_projects))}
     by_status = {}
-    for status, count in company.projects.values_list("status").annotate(n=Count("id")).order_by():
+    for status, count in my_projects.values_list("status").annotate(n=Count("id")).order_by():
         by_status[status] = count
     data["project_status"] = {"labels": [k.title() for k in by_status], "values": list(by_status.values())}
     kpis = {"hours_month": data["hours"]["hours"][-1]}
@@ -169,3 +175,43 @@ class ProfileView(LoginRequiredMixin, DetailView):
 
     def get_object(self):
         return self.request.user
+
+
+@login_required
+def settings_view(request):
+    """Change your own password and profile picture."""
+    password_form = PasswordChangeForm(request.user)
+    avatar_form = AvatarForm()
+    if request.method == "POST":
+        if "remove_picture" in request.POST:
+            if request.user.avatar:
+                request.user.avatar.storage.delete(request.user.avatar.name)
+                request.user.avatar = ""
+                request.user.save(update_fields=["avatar"])
+            messages.success(request, "Profile picture removed.")
+            return redirect("settings")
+        if "change_password" in request.POST:
+            password_form = PasswordChangeForm(request.user, request.POST)
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)  # keeps this browser signed in
+                messages.success(request, "Your password was changed.")
+                return redirect("settings")
+        elif "upload_picture" in request.POST:
+            avatar_form = AvatarForm(request.POST, request.FILES)
+            if avatar_form.is_valid():
+                avatar_form.save(request.user)
+                messages.success(request, "Profile picture updated.")
+                return redirect("settings")
+    return render(request, "settings.html", {"password_form": password_form, "avatar_form": avatar_form})
+
+
+@login_required
+def avatar_view(request, pk):
+    """Profile pictures are only shown to signed-in people from the same company."""
+    owner = get_object_or_404(User, pk=pk)
+    if not owner.avatar or (owner.pk != request.user.pk and owner.company_id != request.user.company_id):
+        raise Http404
+    response = FileResponse(owner.avatar.open("rb"), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=86400"
+    return response

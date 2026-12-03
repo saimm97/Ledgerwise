@@ -121,6 +121,10 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files
+# Uploaded files (profile pictures). Served only through a login-checked view, never directly.
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"

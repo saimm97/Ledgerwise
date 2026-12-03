@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+{% block page_name %}Settings{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">Account settings</h1>
+      <p class="page-subtitle">Your profile picture and password</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-2" style="max-width:920px;align-items:start;">
+
+  <div class="card">
+    <div class="card-header"><div><p class="card-title">Profile picture</p><p class="card-subtitle">JPG, PNG or WebP, up to 3 MB</p></div></div>
+    <div class="card-body">
+      <div class="person" style="margin-bottom:16px;">
+        <div class="avatar avatar-lg" style="overflow:hidden;">
+          {% if request.user.avatar %}<img src="{{ request.user.avatar_url }}" alt="Your picture" style="width:100%;height:100%;object-fit:cover;">{% else %}{{ request.user.first_name|first }}{{ request.user.last_name|first }}{% endif %}
+        </div>
+        <div><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><br><span class="text-muted">{{ request.user.email }}</span></div>
+      </div>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="field">
+          <input type="file" name="picture" accept="image/png,image/jpeg,image/webp" required>
+          {{ avatar_form.picture.errors }}
+        </div>
+        <div class="btn-group">
+          <button type="submit" name="upload_picture" value="1" class="btn btn-primary">Upload picture</button>
+          {% if request.user.avatar %}<button type="submit" name="remove_picture" value="1" class="btn btn-ghost" formnovalidate>Remove</button>{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><div><p class="card-title">Change password</p><p class="card-subtitle">You stay signed in on this device</p></div></div>
+    <form method="post" class="card-body">
+      {% csrf_token %}
+      {% for field in password_form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<p class="text-danger text-small">{{ error }}</p>{% endfor %}
+        {% if field.help_text and field.name == "new_password1" %}<div class="text-muted text-small">{{ field.help_text|safe }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" name="change_password" value="1" class="btn btn-primary">Change password</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
