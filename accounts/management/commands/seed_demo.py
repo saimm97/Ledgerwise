@@ -80,8 +80,10 @@ class Command(BaseCommand):
             content_type__app_label__in=["finance", "workforce", "operations"], codename__regex=r"^(add|change|view)_")
         staff_perms = Permission.objects.filter(
             codename__in=["add_expense", "view_expense", "add_timesheet", "view_timesheet", "view_project"])
+        hr_perms = Permission.objects.filter(
+            codename__in=["view_project", "view_all_projects", "assign_employees", "view_timesheet", "view_leaverequest"])
         roles = {}
-        for name, perms in (("Finance Manager", finance_perms), ("Engineer", staff_perms)):
+        for name, perms in (("Finance Manager", finance_perms), ("Engineer", staff_perms), ("HR", hr_perms)):
             role, _ = Role.objects.get_or_create(name=name, company=company)
             role.permissions.set(perms)
             role.get_or_create_permission_group()
@@ -98,19 +100,20 @@ class Command(BaseCommand):
                 return p
             return EmployeeProfile.objects.create(user=u, **kwargs)
 
-        def person(username, first, last, title, salary_type, amount):
+        def person(username, first, last, title, salary_type, amount, role="Engineer"):
             u, created = User.objects.get_or_create(
                 email=f"{username}@northwind.test",
                 defaults=dict(username=username, first_name=first, last_name=last, company=company, created_by=user))
             if created:
                 u.set_password(DEMO_PASSWORD)
                 u.save()
-            return profile(u, title, roles["Engineer"], salary_type, Decimal(amount), ago(400))
+            return profile(u, title, roles[role], salary_type, Decimal(amount), ago(400))
 
         me = profile(user, "Finance Manager", roles["Finance Manager"], "fixed", Decimal("8500.00"), ago(700))
         ava = person("ava.khan", "Ava", "Khan", "Senior Engineer", "hourly", "48.00")
         liam = person("liam.ortiz", "Liam", "Ortiz", "Product Designer", "hourly", "42.00")
         noor = person("noor.ali", "Noor", "Ali", "Engineering Lead", "fixed", "7200.00")
+        person("hana.reyes", "Hana", "Reyes", "HR Manager", "fixed", "6000.00", role="HR")
         team = [ava, liam, noor]
 
         # ---- Clients and projects ----
@@ -132,9 +135,17 @@ class Command(BaseCommand):
                 company=company, name=name,
                 defaults=dict(client=clients[client], description=desc, budget=Decimal(budget), project_manager=pm,
                               status=status, start_date=ago(start), end_date=(today + timedelta(days=end)) if end else None))
-        for p in projects.values():
-            for emp, role_name in ((ava, "Developer"), (liam, "Designer"), (noor, "Lead")):
-                EmployeeProject.objects.get_or_create(employee=emp, project=p, defaults=dict(role_in_project=role_name))
+        # Not everyone is on every project, so the "engineers only see their own projects" rule is visible.
+        staffing = {
+            "Mobile app": ((ava, "Developer"), (liam, "Designer"), (noor, "Lead")),
+            "Data migration": ((ava, "Developer"), (noor, "Lead")),
+            "Website revamp": ((liam, "Designer"), (noor, "Lead")),
+            "ERP rollout": ((noor, "Lead"),),
+        }
+        for name, people in staffing.items():
+            for emp, role_name in people:
+                EmployeeProject.objects.get_or_create(
+                    employee=emp, project=projects[name], defaults=dict(role_in_project=role_name))
 
         # ---- Expense categories and expenses ----
         cats = {n: ExpenseCategory.objects.get_or_create(company=company, name=n)[0]
@@ -278,4 +289,4 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Demo data ready for {user.email} in company '{company.name}'."))
         if not opts["email"]:
             self.stdout.write(self.style.SUCCESS(f"LOGIN: {DEMO_EMAIL} (username: demo)  password: {DEMO_PASSWORD}"))
-        self.stdout.write(f"Other demo logins use the password {DEMO_PASSWORD}: ava.khan / liam.ortiz / noor.ali (@northwind.test emails).")
+        self.stdout.write(f"Other demo logins use the password {DEMO_PASSWORD}: ava.khan / liam.ortiz / noor.ali / hana.reyes (HR) (@northwind.test emails).")
