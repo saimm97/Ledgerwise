@@ -21,10 +21,11 @@ from Ledgerwise.mixins import (
     SecureViewMixin,
     user_manages_project,
 )
-from workforce.models import EmployeeProfile, PayrollItem, PayrollRun, Timesheet
+from workforce.models import EmployeeProfile, LeaveRequest, LeaveStatus, PayrollItem, PayrollRun, Timesheet
+from workforce import leave as leave_rules
 from workforce.services import generate_payroll
 
-from .forms import TimesheetForm
+from .forms import LeaveRequestForm, TimesheetForm
 
 logger = logging.getLogger(__name__)
 
@@ -314,3 +315,79 @@ class PayrollRunListView(PayrollManagerMixin, ListView):
                 .annotate(people=Count("items"), gross=Sum("items__gross_pay"),
                           deducted=Sum("items__deductions"), net=Sum("items__net_pay")))
 
+
+class MyLeaveView(SecureViewMixin, ListView):
+    """Own leave balances for this year and own requests."""
+    template_name = "workforce/leave/my_leave.html"
+    context_object_name = "requests"
+    require_profile = True
+
+    def get_queryset(self):
+        return LeaveRequest.objects.filter(employee=self.profile).select_related("leave_type")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        leave_rules.ensure_default_leave_types(self.company)
+        year = timezone.localdate().year
+        context["year"] = year
+        context["balances"] = [
+            leave_rules.balance(self.profile, t, year)
+            for t in self.company.leave_types.filter(is_active=True)
+        ]
+        return context
+
+
+class LeaveRequestCreateView(SecureViewMixin, CreateView):
+    model = LeaveRequest
+    form_class = LeaveRequestForm
+    template_name = "workforce/leave/form.html"
+    success_url = reverse_lazy("my_leave")
+    require_profile = True
+
+    def get_form_kwargs(self):
+        leave_rules.ensure_default_leave_types(self.company)
+        kwargs = super().get_form_kwargs()
+        kwargs["profile"] = self.profile
+        return kwargs
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Leave request sent for approval.")
+        return response
+
+
+class LeaveCancelView(SecureViewMixin, View):
+    require_profile = True
+
+    def post(self, request, pk, *args, **kwargs):
+        leave = get_object_or_404(LeaveRequest, pk=pk, employee=self.profile)
+        try:
+            leave_rules.cancel(leave, request.user)
+            messages.success(request, "Leave request cancelled.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return redirect("my_leave")
+
+
+class LeaveApprovalListView(SecureViewMixin, ListView):
+    """Pending leave the signed-in user may decide, plus recent decisions."""
+    template_name = "workforce/leave/approvals.html"
+    context_object_name = "pending"
+
+    def get_queryset(self):
+        pending = (LeaveRequest.objects.filter(employee__company=self.request.user.company_id,
+                                               status=LeaveStatus.PENDING)
+                   .select_related("employee__user", "leave_type").order_by("start_date"))
+        return [r for r in pending if leave_rules.can_decide(self.request.user, r)]
+
+
+class LeaveDecideView(SecureViewMixin, View):
+    def post(self, request, pk, *args, **kwargs):
+        get_object_or_404(LeaveRequest, pk=pk, employee__company=request.user.company_id)
+        approve = request.POST.get("decision") == "approve"
+        try:
+            leave_rules.decide(pk, request.user, approve, request.POST.get("note", ""))
+            messages.success(request, "Leave approved." if approve else "Leave rejected.")
+        except ValidationError as e:
+            messages.error(request, " ".join(e.messages))
+        return redirect("leave_approvals")

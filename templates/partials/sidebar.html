@@ -107,6 +107,18 @@
         Timesheet approvals
       </a>
     </div>
+    <div class="nav-item">
+      <a href="{% url 'my_leave' %}" class="nav-link{% if u == "my_leave" or u == "leave_add" %} active{% endif %}"{% if u == "my_leave" or u == "leave_add" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+        My leave
+      </a>
+    </div>
+    <div class="nav-item">
+      <a href="{% url 'leave_approvals' %}" class="nav-link{% if u == "leave_approvals" %} active{% endif %}"{% if u == "leave_approvals" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+        Leave approvals
+      </a>
+    </div>
 
 {% if perms.workforce.add_payrollrun %}
     <div class="nav-section">Insights</div>
