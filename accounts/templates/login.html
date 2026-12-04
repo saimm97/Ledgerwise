@@ -76,6 +76,7 @@
           </div>
           {% if form.password.errors %}<p class="invalid-feedback">{{ form.password.errors|join:", " }}</p>{% endif %}
           <p id="passwordError" class="invalid-feedback hidden"></p>
+          <p class="text-small" style="margin-top:8px;"><a href="{% url 'password_reset' %}">Forgot your password?</a></p>
           <p id="capsLockWarning" class="form-text hidden" style="color:var(--warning);">Caps Lock is on</p>
         </div>
 

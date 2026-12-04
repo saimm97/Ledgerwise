@@ -80,6 +80,15 @@ services:
     ports:
       - "6379:6379"
 
+  # Local mail catcher: the app sends its emails here instead of to the internet.
+  # Read them at http://localhost:8025 (for example "forgot password" emails).
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: always
+    ports:
+      - "8025:8025"   # web inbox
+      - "1025:1025"   # SMTP the app talks to
+
   server:
     build: .
     restart: always
@@ -88,6 +97,7 @@ services:
     depends_on:
       - db
       - redis
+      - mailpit
     volumes:
       - .:/app
     ports:
@@ -97,6 +107,13 @@ services:
       - DJANGO_SETTINGS_MODULE=Ledgerwise.settings.docker
       - DJANGO_DEBUG=${DJANGO_DEBUG:-True}
       - REDIS_URL=redis://redis:6379/0
+      # Emails go to the Mailpit container unless you set real SMTP values in .env.
+      - EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+      - EMAIL_HOST=${EMAIL_HOST:-mailpit}
+      - EMAIL_PORT=${EMAIL_PORT:-1025}
+      - EMAIL_USE_TLS=${EMAIL_USE_TLS:-False}
+      - EMAIL_HOST_USER=${EMAIL_HOST_USER:-}
+      - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
     entrypoint: /usr/local/bin/entrypoint.sh
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
