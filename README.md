@@ -14,7 +14,7 @@ Ledgerwise is a comprehensive, Django-based financial management platform design
     - **Employee Profiles:** Maintain detailed profiles for each employee, including their role, job title, and salary information.
     - **Timesheets:** Employees can submit timesheets for the hours they've worked on specific projects.
     - **Payroll Processing:** Run payroll for a given period, calculating gross and net pay for each employee.
-- **Admin Panel:** A user-friendly admin panel (powered by `django-jazzmin` and `django-unfold`) for managing all aspects of the application.
+- **Admin Panel:** The Django admin for managing all aspects of the application. Set `ADMIN_URL` to move it away from `/admin/`.
 
 ## Roles
 
@@ -108,8 +108,6 @@ Once the setup is complete, standard users can perform their tasks through the f
 - **Backend:**
     - [Django](https://www.djangoproject.com/): A high-level Python Web framework.
     - [Django REST framework](https://www.django-rest-framework.org/): A powerful and flexible toolkit for building Web APIs (although this project seems to be primarily MVT).
-    - `django-jazzmin`: For a modern, responsive admin theme.
-    - `django-unfold`: For a modern, responsive admin theme.
 - **Database:**
     - [PostgreSQL](https://www.postgresql.org/): A powerful, open source object-relational database system.
 - **Containerization:**
