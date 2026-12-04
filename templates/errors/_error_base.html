@@ -1,0 +1,32 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>{{ title }} · Ledgerwise</title>
+  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
+  {% include "partials/theme_init.html" %}
+  <link rel="stylesheet" href="{% static 'css/global.css' %}?v=2026-12-06" />
+</head>
+<body>
+  <main class="error-page">
+    <div class="error-card">
+      <p class="error-brand">Ledgerwise</p>
+      <div class="error-code">{{ code }}</div>
+      <h1>{{ title }}</h1>
+      <p class="text-muted">{{ message }}</p>
+      <div class="btn-group" style="justify-content:center;">
+        {% if signed_in %}
+          <a href="{{ home_url }}" class="btn btn-primary">Go to dashboard</a>
+        {% else %}
+          <a href="{{ login_url }}" class="btn btn-primary">Sign in</a>
+        {% endif %}
+        {% if code != 500 %}<a href="javascript:history.back()" class="btn btn-ghost">Go back</a>{% endif %}
+        {% if code == 500 or code == 429 %}<a href="" class="btn btn-ghost">Try again</a>{% endif %}
+      </div>
+      {% if reference %}<p class="error-ref">Reference: {{ reference }}</p>{% endif %}
+    </div>
+  </main>
+</body>
+</html>

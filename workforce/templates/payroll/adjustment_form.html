@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block page_name %}Pay adjustments{% endblock %}
+
+{% block page_header %}
+<div class="page-header"><div class="page-header-row">
+  <div><h1 class="page-title">{{ heading }}</h1>
+  <p class="page-subtitle">{% if is_recovery %}The total and type are fixed once saved, so the history stays accurate. You can still change the instalment or stop it.{% else %}Paid on every payroll run until you switch it off.{% endif %}</p></div>
+</div></div>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:640px;">
+  <form method="post" class="card-body" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger mb-4"><div class="alert-body">{{ form.non_field_errors|join:", " }}</div></div>{% endif %}
+    {% for field in form %}
+    <div class="form-group">
+      {% if field.field.widget.input_type == "checkbox" %}
+        <label class="form-label" style="display:flex;gap:10px;align-items:center;font-weight:600;">{{ field }} {{ field.label }}</label>
+      {% else %}
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<p class="form-text">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p class="invalid-feedback" style="display:block;">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="btn-group">
+      <button type="submit" class="btn btn-primary">Save</button>
+      <a href="{% url 'adjustments' %}" class="btn btn-ghost">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

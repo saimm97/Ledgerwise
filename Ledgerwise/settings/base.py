@@ -77,7 +77,10 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'Ledgerwise.middleware.FriendlyErrorPagesMiddleware',
 ]
+
+CSRF_FAILURE_VIEW = 'Ledgerwise.views.csrf_failure'
 
 ROOT_URLCONF = 'Ledgerwise.urls'
 
