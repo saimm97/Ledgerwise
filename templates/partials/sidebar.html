@@ -47,7 +47,7 @@
 {% endif %}
 
     <div class="nav-item">
-      <a href="#" class="nav-link{% if u == "company-expense-list" or u == "company-expense-add" or u == "expense-list" or u == "expense-add" %} active{% endif %}" onclick="toggleExpenseMenu(event)" aria-expanded="{% if u == "company-expense-list" or u == "company-expense-add" or u == "expense-list" or u == "expense-add" %}true{% else %}false{% endif %}" aria-controls="expense-submenu">
+      <a href="#" class="nav-link{% if u == "company-expense-list" or u == "company-expense-add" or u == "expense-list" or u == "expense-add" %} active{% endif %}" data-action="toggle-expense-menu" aria-expanded="{% if u == "company-expense-list" or u == "company-expense-add" or u == "expense-list" or u == "expense-add" %}true{% else %}false{% endif %}" aria-controls="expense-submenu">
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
         Expenses
         {% if pending_expenses_count %}<span class="nav-badge">{{ pending_expenses_count }}</span>{% endif %}
@@ -159,14 +159,3 @@
 </aside>
 {% endwith %}
 
-<script>
-function toggleExpenseMenu(e) {
-  if (e) e.preventDefault();
-  var sub = document.getElementById('expense-submenu');
-  var arrow = document.getElementById('expense-arrow');
-  if (!sub) return;
-  var open = sub.classList.toggle('open');
-  if (arrow) arrow.classList.toggle('open', open);
-  if (e && e.currentTarget) e.currentTarget.setAttribute('aria-expanded', open);
-}
-</script>

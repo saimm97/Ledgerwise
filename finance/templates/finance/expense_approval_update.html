@@ -34,14 +34,14 @@
 
       <div class="card-footer">
         <button type="submit" class="btn btn-primary">Update</button>
-        <button type="button" class="btn btn-ghost" onclick="window.history.back()">Cancel</button>
+        <button type="button" class="btn btn-ghost" data-action="back">Cancel</button>
       </div>
     </form>
 
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   function dismissAlert(btn) {
     const el = btn.closest('.alert');
     el.classList.add('fade-out');
