@@ -7,7 +7,7 @@
     <!-- Project Filter Dropdown -->
     <form method="get" id="project-filter-form" class="mb-4" style="background:none;border:0;padding:0;max-width:none;">
         <label for="project-select" class="form-label">Filter by project</label>
-        <select id="project-select" name="project" class="form-control" style="max-width:320px;" onchange="this.form.submit()">
+        <select id="project-select" name="project" class="form-control" style="max-width:320px;" data-submit-on-change>
             <option value="">All Projects</option>
             {% for project in projects %}
             <option value="{{ project.id }}"

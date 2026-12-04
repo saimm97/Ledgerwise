@@ -1,14 +1,2 @@
-<script>
-  /* Apply the saved theme before first paint so there is no flash. Light is the default. */
-  (function () {
-    var t = 'light';
-    try { t = localStorage.getItem('lw-theme') || 'light'; } catch (e) {}
-    document.documentElement.setAttribute('data-theme', t);
-  })();
-  function toggleTheme() {
-    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('lw-theme', next); } catch (e) {}
-    document.dispatchEvent(new CustomEvent('themechange', { detail: next }));
-  }
-</script>
+{% load static %}<script src="{% static 'js/theme-init.js' %}?v=2026-12-06"></script>
+<script src="{% static 'js/ui.js' %}?v=2026-12-06" defer></script>

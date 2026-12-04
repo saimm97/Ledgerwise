@@ -23,7 +23,7 @@
 
 <form method="get" class="card mb-4" style="padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
   <label for="employee" class="form-label" style="margin:0;">Show</label>
-  <select name="employee" id="employee" onchange="this.form.submit()" style="max-width:320px;">
+  <select name="employee" id="employee" data-submit-on-change style="max-width:320px;">
     <option value="">Everyone</option>
     {% for e in employees %}<option value="{{ e.id }}"{% if selected and selected.id == e.id %} selected{% endif %}>{{ e.user.get_full_name|default:e.user.username }}{% if not e.is_active %} (inactive){% endif %}</option>{% endfor %}
   </select>

@@ -44,7 +44,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
   function dismissAlert(btn) {
     const el = btn.closest('.alert');
     el.classList.add('fade-out');

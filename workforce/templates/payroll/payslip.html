@@ -37,7 +37,7 @@
   <p class="page-subtitle">{{ run.period_start|date:"d M Y" }} to {{ run.period_end|date:"d M Y" }}</p></div>
   <div class="page-actions">
     <a class="btn btn-ghost" href="{% url 'employee_payroll_history' employee.id %}">Pay history</a>
-    <button type="button" class="btn" onclick="window.print()">Print</button>
+    <button type="button" class="btn" data-action="print">Print</button>
     <a class="btn btn-primary" href="{% url 'payslip_pdf' item.id %}">Download PDF</a>
   </div>
 </div></div>

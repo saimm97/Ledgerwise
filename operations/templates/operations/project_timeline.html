@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ project.name }} · Monthly view{% endblock %}
 
 {% block page_header %}
@@ -100,8 +101,8 @@
 
 {% block extra_js %}
 {% if rows %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
   var tl = JSON.parse(document.getElementById('timeline-data').textContent), tlChart;
   function drawTimeline() {
     var cs = getComputedStyle(document.documentElement);
