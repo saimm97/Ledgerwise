@@ -474,6 +474,14 @@ class EmployeeRecovery(models.Model):
     def label(self):
         return self.description or self.get_kind_display()
 
+    @property
+    def paid_percent(self):
+        """How much of the total has been recovered so far, 0 to 100."""
+        if not self.total_amount:
+            return 0
+        done = (self.total_amount - (self.balance or 0)) / self.total_amount * 100
+        return int(max(0, min(100, done)))
+
     def __str__(self):
         return f"{self.label} ({self.balance} left)"
 

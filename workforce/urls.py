@@ -20,6 +20,11 @@ from .views import (
     LeaveDecideView,
 )
 
+from .adjustment_views import (
+    AdjustmentsView, AllowanceCreateView, AllowanceToggleView, AllowanceUpdateView,
+    RecoveryCreateView, RecoveryToggleView, RecoveryUpdateView,
+)
+
 urlpatterns = [
     path("", MyTimesheetListView.as_view(), name="my_timesheets"),
     path("add/", TimesheetCreateView.as_view(), name="timesheet_add"),
@@ -39,5 +44,12 @@ urlpatterns = [
     path("leave/<uuid:pk>/cancel/", LeaveCancelView.as_view(), name="leave_cancel"),
     path("leave/approvals/", LeaveApprovalListView.as_view(), name="leave_approvals"),
     path("leave/<uuid:pk>/decide/", LeaveDecideView.as_view(), name="leave_decide"),
+    path("adjustments/", AdjustmentsView.as_view(), name="adjustments"),
+    path("adjustments/allowance/add/", AllowanceCreateView.as_view(), name="allowance_add"),
+    path("adjustments/allowance/<uuid:pk>/edit/", AllowanceUpdateView.as_view(), name="allowance_edit"),
+    path("adjustments/allowance/<uuid:pk>/toggle/", AllowanceToggleView.as_view(), name="allowance_toggle"),
+    path("adjustments/deduction/add/", RecoveryCreateView.as_view(), name="recovery_add"),
+    path("adjustments/deduction/<uuid:pk>/edit/", RecoveryUpdateView.as_view(), name="recovery_edit"),
+    path("adjustments/deduction/<uuid:pk>/toggle/", RecoveryToggleView.as_view(), name="recovery_toggle"),
 
 ]

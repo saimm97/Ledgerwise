@@ -97,6 +97,12 @@
       </a>
     </div>
     <div class="nav-item">
+      <a href="{% url 'adjustments' %}" class="nav-link{% if u == "adjustments" or u == "allowance_add" or u == "allowance_edit" or u == "recovery_add" or u == "recovery_edit" %} active{% endif %}">
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+        Pay adjustments
+      </a>
+    </div>
+    <div class="nav-item">
       <a href="{% url 'payroll_run_create' %}" class="nav-link{% if u == "payroll_run_create" %} active{% endif %}"{% if u == "payroll_run_create" %} aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
         Run payroll
