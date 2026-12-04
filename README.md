@@ -150,6 +150,8 @@ This is the easiest way. It starts Django, PostgreSQL, Redis and the Celery work
     ```
     Wait until you see `Starting development server at http://0.0.0.0:8000/`.
 
+    Emails the app sends (such as "forgot password") are caught by a local Mailpit container. Read them at http://localhost:8025. Nothing is sent to the internet unless you put real SMTP settings in `.env`.
+
 4. **Create your first admin user** (in a second terminal):
     ```bash
     docker compose exec server python manage.py createsuperuser
