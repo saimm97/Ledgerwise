@@ -22,7 +22,7 @@
         {% else %}
           <a href="{{ login_url }}" class="btn btn-primary">Sign in</a>
         {% endif %}
-        {% if code != 500 %}<a href="javascript:history.back()" class="btn btn-ghost">Go back</a>{% endif %}
+        {% if code != 500 %}<a href="{{ home_url }}" data-action="back" class="btn btn-ghost">Go back</a>{% endif %}
         {% if code == 500 or code == 429 %}<a href="" class="btn btn-ghost">Try again</a>{% endif %}
       </div>
       {% if reference %}<p class="error-ref">Reference: {{ reference }}</p>{% endif %}

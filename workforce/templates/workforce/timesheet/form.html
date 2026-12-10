@@ -50,9 +50,9 @@
             Hours Worked <span class="required">*</span>
           </label>
           <div class="stepper">
-            <button type="button" class="stepper-btn" onclick="changeHours(-0.5)" aria-label="Decrease">−</button>
+            <button type="button" class="stepper-btn" data-hours-step="-0.5" aria-label="Decrease">−</button>
             {{ form.hours_worked }}
-            <button type="button" class="stepper-btn" onclick="changeHours(0.5)" aria-label="Increase">+</button>
+            <button type="button" class="stepper-btn" data-hours-step="0.5" aria-label="Increase">+</button>
           </div>
           <div class="hours-hint">
             <span class="hours-hint-dot"></span>
@@ -66,7 +66,7 @@
 
   <div class="card-footer">
     <div class="d-flex items-center gap-3" style="justify-content: flex-end;">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="resetForm()">
+      <button type="button" class="btn btn-ghost btn-sm" data-reset-form>
   Reset
 </button>
       <button type="submit" form="timesheet-form" class="btn btn-primary">
@@ -77,7 +77,7 @@
 
 </div>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 
   (function() {
     const el = document.getElementById('live-date');
@@ -89,6 +89,10 @@
     '#timesheet-form select, #timesheet-form input[type="date"], #timesheet-form input[type="text"]'
   ).forEach(el => el.classList.add('form-control'));
 
+
+  document.querySelectorAll('[data-hours-step]').forEach(b =>
+    b.addEventListener('click', () => changeHours(parseFloat(b.dataset.hoursStep))));
+  document.querySelectorAll('[data-reset-form]').forEach(b => b.addEventListener('click', () => resetForm()));
 
   function changeHours(step) {
     const input = document.getElementById('id_hours_worked');

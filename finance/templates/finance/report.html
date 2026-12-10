@@ -71,8 +71,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script nonce="{{ csp_nonce }}">
   var projectLabels = [{% for project in projects_budget %}"{{ project.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
   var projectData = [{% for project in projects_budget %}{{ project.spent_pct|default:0 }}{% if not forloop.last %}, {% endif %}{% endfor %}];
   var financialData = [{{ total_revenue|default:0|floatformat:2 }}, {{ total_expenses|default:0|floatformat:2 }}];
