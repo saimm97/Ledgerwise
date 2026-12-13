@@ -14,8 +14,8 @@
         <button type="submit" class="btn btn-primary btn-sm">Apply</button>
       </div>
     </div>
-    <details class="filter-more"{% if filter_values.date_from or filter_values.date_to or filter_values.amount_min or filter_values.amount_max or filter_values.employee or filter_values.currency %} open{% endif %}>
-      <summary>More filters{% if filter_values.date_from or filter_values.date_to or filter_values.amount_min or filter_values.amount_max or filter_values.employee or filter_values.currency %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
+    <details class="filter-more"{% if filter_values.designation or filter_values.approver or filter_values.invoiced or filter_values.approved_from or filter_values.approved_to or filter_values.date_from or filter_values.date_to or filter_values.amount_min or filter_values.amount_max or filter_values.employee or filter_values.currency %} open{% endif %}>
+      <summary>More filters{% if filter_values.designation or filter_values.approver or filter_values.invoiced or filter_values.approved_from or filter_values.approved_to or filter_values.date_from or filter_values.date_to or filter_values.amount_min or filter_values.amount_max or filter_values.employee or filter_values.currency %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
     <div class="filter-main">
       {% if can_filter_employee %}
       <div class="filter-field"><label for="e-emp">Submitted by</label><select id="e-emp" name="employee"><option value="">Anyone</option>{% for e in employees %}<option value="{{ e.pk }}"{% if filter_values.employee == e.pk|stringformat:"s" %} selected{% endif %}>{{ e.user.get_full_name|default:e.user.email }}</option>{% endfor %}</select></div>
@@ -23,6 +23,13 @@
       {% if currencies|length > 1 %}
       <div class="filter-field"><label for="e-cur">Currency</label><select id="e-cur" name="currency"><option value="">Any currency</option>{% for code in currencies %}<option value="{{ code }}"{% if filter_values.currency == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></div>
       {% endif %}
+      <div class="filter-field"><label for="e-des">Designation</label><input type="search" id="e-des" name="designation" value="{{ filter_values.designation }}" placeholder="e.g. Engineer"></div>
+      {% if approvers %}
+      <div class="filter-field"><label for="e-appr">Approved by</label><select id="e-appr" name="approver"><option value="">Anyone</option>{% for u in approvers %}<option value="{{ u.pk }}"{% if filter_values.approver == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.get_full_name|default:u.email }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="filter-field"><label for="e-inv">Invoice</label><select id="e-inv" name="invoiced"><option value="">Any</option><option value="yes"{% if filter_values.invoiced == "yes" %} selected{% endif %}>Invoiced</option><option value="no"{% if filter_values.invoiced == "no" %} selected{% endif %}>Not invoiced</option></select></div>
+      <div class="filter-field"><label for="e-apf">Approved from</label><input type="date" id="e-apf" name="approved_from" value="{{ filter_values.approved_from }}"></div>
+      <div class="filter-field"><label for="e-apt">Approved to</label><input type="date" id="e-apt" name="approved_to" value="{{ filter_values.approved_to }}"></div>
       <div class="filter-field"><label for="e-df">Date from</label><input type="date" id="e-df" name="date_from" value="{{ filter_values.date_from }}"></div>
       <div class="filter-field"><label for="e-dt">Date to</label><input type="date" id="e-dt" name="date_to" value="{{ filter_values.date_to }}"></div>
       <div class="filter-field"><label for="e-amin">Amount from</label><input type="number" step="0.01" id="e-amin" name="amount_min" value="{{ filter_values.amount_min }}" placeholder="0.00"></div>

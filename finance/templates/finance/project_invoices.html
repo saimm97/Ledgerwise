@@ -4,20 +4,9 @@
 <div class="page-header">
     <div class="page-header-row"><div><h1 class="page-title">Invoices</h1></div></div>
 
-    <!-- Project Filter Dropdown -->
-    <form method="get" id="project-filter-form" class="mb-4" style="background:none;border:0;padding:0;max-width:none;">
-        <label for="project-select" class="form-label">Filter by project</label>
-        <select id="project-select" name="project" class="form-control" style="max-width:320px;" data-submit-on-change>
-            <option value="">All Projects</option>
-            {% for project in projects %}
-            <option value="{{ project.id }}"
-                {% if project.id|stringformat:"s" == selected_project_id|stringformat:"s" %}selected{% endif %}>
-                {{ project.name }}
-            </option>
-            {% endfor %}
-        </select>
-    </form>
+
 </div>
+{% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 
 <!-- Invoice Table -->
 <div class="table-responsive">

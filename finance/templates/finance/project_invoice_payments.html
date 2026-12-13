@@ -5,6 +5,7 @@
 
 <a href="{% url 'project-payment-add' invoice.id %}" class="btn btn-success mb-3">+ Add Payment</a>
 
+{% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 <div class="card mb-4"><table class="table">
   <thead>
     <tr>

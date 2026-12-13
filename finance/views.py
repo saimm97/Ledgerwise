@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import Http404, HttpResponse, HttpResponseRedirect
@@ -33,6 +34,7 @@ from .models import (
     InvoiceItem,
     InvoiceStatus,
     Payment,
+    PaymentMethod,
     PaymentStatus,
     ProjectPaymentInvoice,
 )
@@ -40,13 +42,16 @@ from .currencies import CURRENCY_CHOICES
 from .filters import (
     EXPENSE_SORTS,
     INVOICE_SORTS,
+    PAYMENT_SORTS,
     currency_totals,
+    filter_company_invoices,
     filter_expenses,
     filter_invoices,
+    filter_payments,
 )
 from .models import ExpenseCategory
 from .tasks import send_invoice_email, send_payment_invoice_email
-from Ledgerwise.filtering import active_count, query_string
+from Ledgerwise.filtering import active_count, filter_bar, query_string
 from workforce.models import EmployeeProfile
 
 # --------------------------------------------------------------------------- helpers
@@ -83,10 +88,11 @@ class ExpenseFilterMixin:
         context.update(
             filter_values={k: self.request.GET.get(k, "") for k in (
                 "q", "status", "category", "employee", "project", "currency", "date_from", "date_to",
-                "amount_min", "amount_max", "sort")} | {"sort": self.request.GET.get("sort") or "newest"},
+                "amount_min", "amount_max", "designation", "approver", "invoiced", "approved_from", "approved_to", "sort")} | {"sort": self.request.GET.get("sort") or "newest"},
             filters_active=active_count(self.request.GET),
             query_string=query_string(self.request.GET),
             result_count=context["paginator"].count if context.get("paginator") else len(context["expenses"]),
+            approvers=get_user_model().objects.filter(company_id=company_id, approved_expenses__isnull=False).distinct().order_by("email"),
             statuses=ExpenseStatus.choices,
             sorts=[(k, v[0]) for k, v in EXPENSE_SORTS.items()],
             categories=ExpenseCategory.objects.filter(company_id=company_id),
@@ -420,15 +426,26 @@ def _own_company_or_404(request, company_id):
 @secure_view(perm=FINANCE_MANAGER_PERM)
 def company_invoices_view(request, company_id):
     company = _own_company_or_404(request, company_id)
-    project_id = request.GET.get("project")
-    invoices = Invoice.objects.filter(company=company)
-    if project_id:
-        invoices = invoices.filter(project_id=project_id)
+    invoices, filters = filter_company_invoices(Invoice.objects.filter(company=company).select_related("project", "client"), request.GET)
+    for problem in filters.errors:
+        messages.warning(request, problem)
+    projects = company.projects.all()
     context = {
         "company": company,
-        "projects": company.projects.all(),
+        "projects": projects,
         "invoices": invoices,
-        "selected_project_id": project_id or "",
+        "selected_project_id": request.GET.get("project", ""),
+        "filter_bar": filter_bar(request.GET, [
+            {"name": "q", "label": "Search", "kind": "search", "placeholder": "Invoice no, project, client, notes", "wide": True},
+            {"name": "project", "label": "Project", "kind": "select", "empty": "All projects", "options": [(p.pk, p.name) for p in projects]},
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": InvoiceStatus.choices},
+            {"name": "issued_from", "label": "Issued from", "kind": "date", "advanced": True},
+            {"name": "issued_to", "label": "Issued to", "kind": "date", "advanced": True},
+            {"name": "due_from", "label": "Due from", "kind": "date", "advanced": True},
+            {"name": "due_to", "label": "Due to", "kind": "date", "advanced": True},
+            {"name": "amount_min", "label": "Amount from", "kind": "number", "advanced": True},
+            {"name": "amount_max", "label": "Amount to", "kind": "number", "advanced": True},
+        ]),
     }
     return render(request, "finance/project_invoices.html", context)
 
@@ -465,7 +482,7 @@ class ProjectPaymentInvoiceListView(SecureViewMixin, ListView):
         company_id = self.request.user.company_id
         from operations.models import Client
         keys = ("q", "project", "client", "status", "currency", "issued_from", "issued_to", "due_from", "due_to",
-                "amount_min", "amount_max", "outstanding", "sort")
+                "amount_min", "amount_max", "outstanding", "sent", "sort")
         context.update(
             filter_values={k: self.request.GET.get(k, "") for k in keys} | {"sort": self.request.GET.get("sort") or "newest"},
             filters_active=active_count(self.request.GET),
@@ -539,8 +556,20 @@ class PaymentCreateView(SecureViewMixin, View):
 @secure_view(perm=FINANCE_MANAGER_PERM)
 def project_invoice_payments(request, invoice_id):
     invoice = get_object_or_404(ProjectPaymentInvoice, id=invoice_id, company=request.user.company_id)
-    payments = invoice.payments.all().order_by("-paid_at")
-    return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments})
+    payments, filters = filter_payments(invoice.payments.all(), request.GET)
+    for problem in filters.errors:
+        messages.warning(request, problem)
+    bar = filter_bar(request.GET, [
+        {"name": "q", "label": "Reference", "kind": "search", "placeholder": "Transaction reference", "wide": True},
+        {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": PaymentStatus.choices},
+        {"name": "method", "label": "Method", "kind": "select", "empty": "Any method", "options": PaymentMethod.choices},
+        {"name": "date_from", "label": "Paid from", "kind": "date", "advanced": True},
+        {"name": "date_to", "label": "Paid to", "kind": "date", "advanced": True},
+        {"name": "amount_min", "label": "Amount from", "kind": "number", "advanced": True},
+        {"name": "amount_max", "label": "Amount to", "kind": "number", "advanced": True},
+        {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [(k, v[0]) for k, v in PAYMENT_SORTS.items() if k != "newest"], "advanced": True},
+    ])
+    return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments, "filter_bar": bar})
 
 
 # --------------------------------------------------------------------------- edit and delete (administrators)

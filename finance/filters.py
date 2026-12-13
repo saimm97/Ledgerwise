@@ -10,7 +10,7 @@ from django.utils import timezone
 from Ledgerwise.filtering import Filters
 
 from .currencies import CURRENCY_CODES
-from .models import ExpenseStatus, InvoiceStatus, PaymentStatus
+from .models import ExpenseStatus, InvoiceStatus, PaymentMethod, PaymentStatus
 
 ZERO = Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
 
@@ -79,6 +79,9 @@ def filter_invoices(queryset, params):
             f.errors.append(f"'{currency}' is not a known currency.")
     if f.flag("outstanding"):
         queryset = queryset.filter(balance__gt=0)
+    sent = f.choice("sent", {"yes", "no"})
+    if sent:
+        queryset = queryset.filter(invoice_sent=(sent == "yes"))
 
     for field, label, lookup in (("issued", "Issue date", "issue_date"), ("due", "Due date", "due_date")):
         start, end = f.date(f"{field}_from"), f.date(f"{field}_to")
@@ -140,6 +143,21 @@ def filter_expenses(queryset, params, *, with_project):
     currency = f.text("currency").upper()
     if currency:
         queryset = queryset.filter(currency=currency)
+    designation = f.text("designation")
+    if designation:
+        queryset = queryset.filter(employee__job_title__icontains=designation)
+    approver = f.uuid("approver")
+    if approver:
+        queryset = queryset.filter(approved_by_id=approver)
+    invoiced = f.choice("invoiced", {"yes", "no"})
+    if invoiced:
+        queryset = queryset.filter(invoice__isnull=(invoiced == "no"))
+    start, end = f.date("approved_from"), f.date("approved_to")
+    if not f.date_range_error(start, end, "Approved date"):
+        if start:
+            queryset = queryset.filter(approved_at__date__gte=start)
+        if end:
+            queryset = queryset.filter(approved_at__date__lte=end)
 
     start, end = f.date("date_from"), f.date("date_to")
     if not f.date_range_error(start, end, "Expense date"):
@@ -159,3 +177,67 @@ def filter_expenses(queryset, params, *, with_project):
 
     sort = f.choice("sort", set(EXPENSE_SORTS)) or "newest"
     return queryset.order_by(*EXPENSE_SORTS[sort][1]), f
+
+
+PAYMENT_SORTS = {"newest": ("Newest first", ("-paid_at",)), "oldest": ("Oldest first", ("paid_at",)),
+                 "amount_high": ("Amount (high to low)", ("-amount",)), "amount_low": ("Amount (low to high)", ("amount",))}
+
+
+def filter_payments(queryset, params):
+    f = Filters(params)
+    q = f.text("q")
+    if q:
+        queryset = queryset.filter(Q(transaction_ref__icontains=q))
+    status = f.choice("status", set(PaymentStatus.values))
+    if status:
+        queryset = queryset.filter(status=status)
+    method = f.choice("method", set(PaymentMethod.values))
+    if method:
+        queryset = queryset.filter(payment_method=method)
+    start, end = f.date("date_from"), f.date("date_to")
+    if not f.date_range_error(start, end, "Payment date"):
+        if start:
+            queryset = queryset.filter(paid_at__date__gte=start)
+        if end:
+            queryset = queryset.filter(paid_at__date__lte=end)
+    low, high = f.number("amount_min"), f.number("amount_max")
+    if low is not None and high is not None and low > high:
+        f.errors.append("Amount: the minimum is above the maximum.")
+    else:
+        if low is not None:
+            queryset = queryset.filter(amount__gte=low)
+        if high is not None:
+            queryset = queryset.filter(amount__lte=high)
+    sort = f.choice("sort", set(PAYMENT_SORTS)) or "newest"
+    return queryset.order_by(*PAYMENT_SORTS[sort][1]), f
+
+
+def filter_company_invoices(queryset, params):
+    """The expense-invoice list (``Invoice``): search, status, issue and due dates, amount."""
+    f = Filters(params)
+    project = f.uuid("project")
+    if project:
+        queryset = queryset.filter(project_id=project)
+    q = f.text("q")
+    if q:
+        queryset = queryset.filter(Q(invoice_no__icontains=q) | Q(notes__icontains=q) | Q(project__name__icontains=q)
+                                   | Q(client__name__icontains=q))
+    status = f.choice("status", set(InvoiceStatus.values))
+    if status:
+        queryset = queryset.filter(status=status)
+    for name, label, lookup in (("issued", "Issue date", "issue_date"), ("due", "Due date", "due_date")):
+        start, end = f.date(f"{name}_from"), f.date(f"{name}_to")
+        if not f.date_range_error(start, end, label):
+            if start:
+                queryset = queryset.filter(**{f"{lookup}__gte": start})
+            if end:
+                queryset = queryset.filter(**{f"{lookup}__lte": end})
+    low, high = f.number("amount_min"), f.number("amount_max")
+    if low is not None and high is not None and low > high:
+        f.errors.append("Amount: the minimum is above the maximum.")
+    else:
+        if low is not None:
+            queryset = queryset.filter(total_amount__gte=low)
+        if high is not None:
+            queryset = queryset.filter(total_amount__lte=high)
+    return queryset.order_by("-issue_date", "-created_at"), f

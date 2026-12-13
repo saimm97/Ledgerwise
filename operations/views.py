@@ -51,6 +51,7 @@ class CompanyProjectListView(SecureViewMixin, DetailView):
             filter_values=self.request.GET, filters_active=active_count(self.request.GET), statuses=STATUSES,
             sorts=[(k, v[1]) for k, v in SORTS.items()], result_count=len(projects), query_string=query_string(self.request.GET),
             managers=EmployeeProfile.objects.filter(company=self.company, managed_projects__isnull=False).distinct().select_related("user"),
+            clients=Client.objects.filter(company=self.company).order_by("name"),
         )
         context["projects"] = projects
         # Projects whose invoices and payments this user may open (drives the "Monthly view" link).
@@ -173,10 +174,25 @@ class AssignmentsView(SecureViewMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         company = self.company
         context["form"] = kwargs.get("form") or AssignmentForm(company=company)
+        from Ledgerwise.filtering import filter_bar
+        from workforce.models import EmployeeProfile
+        from .filters import STATUSES, filter_assignments
+        queryset, filters = filter_assignments(Project.objects.filter(company=company), self.request.GET)
+        for problem in filters.errors:
+            messages.warning(self.request, problem)
         context["projects"] = (
-            Project.objects.filter(company=company).select_related("project_manager__user")
+            queryset.select_related("project_manager__user")
             .prefetch_related("employee_assignments__employee__user").order_by("name")
         )
+        people = EmployeeProfile.objects.filter(company=company, is_active=True).select_related("user").order_by("user__first_name", "user__email")
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "q", "label": "Search", "kind": "search", "placeholder": "Project, person, designation or role", "wide": True},
+            {"name": "employee", "label": "Employee", "kind": "select", "empty": "Anyone",
+             "options": [(e.pk, e.user.get_full_name() or e.user.email) for e in people]},
+            {"name": "status", "label": "Project status", "kind": "select", "empty": "Any status", "options": [(x, x.title()) for x in STATUSES]},
+            {"name": "client", "label": "Client", "kind": "select", "empty": "Any client",
+             "options": [(c.pk, c.name) for c in Client.objects.filter(company=company).order_by("name")], "advanced": True},
+        ])
         return context
 
     def post(self, request, *args, **kwargs):

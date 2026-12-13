@@ -21,9 +21,12 @@
         <button type="submit" class="btn btn-primary btn-sm">Apply</button>
       </div>
     </div>
-    <details class="filter-more"{% if filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} open{% endif %}>
-      <summary>More filters{% if filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
+    <details class="filter-more"{% if filter_values.client or filter_values.ended_from or filter_values.ended_to or filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} open{% endif %}>
+      <summary>More filters{% if filter_values.client or filter_values.ended_from or filter_values.ended_to or filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
     <div class="filter-main">
+      <div class="filter-field"><label for="p-client">Client</label><select id="p-client" name="client"><option value="">Any client</option>{% for c in clients %}<option value="{{ c.pk }}"{% if filter_values.client == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="p-ef">Ends from</label><input type="date" id="p-ef" name="ended_from" value="{{ filter_values.ended_from }}"></div>
+      <div class="filter-field"><label for="p-et">Ends to</label><input type="date" id="p-et" name="ended_to" value="{{ filter_values.ended_to }}"></div>
       <div class="filter-field"><label for="p-rf">Registered from</label><input type="date" id="p-rf" name="registered_from" value="{{ filter_values.registered_from }}"></div>
       <div class="filter-field"><label for="p-rt">Registered to</label><input type="date" id="p-rt" name="registered_to" value="{{ filter_values.registered_to }}"></div>
       <div class="filter-field"><label for="p-sf">Started from</label><input type="date" id="p-sf" name="started_from" value="{{ filter_values.started_from }}"></div>
