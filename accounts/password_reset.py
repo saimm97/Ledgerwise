@@ -6,6 +6,7 @@ Django's own views do the token work; these wrappers add three things:
 * a broken mail server never shows the visitor an error page (it is logged instead)."""
 import logging
 
+from Ledgerwise.security import client_ip
 from django.contrib.auth.views import PasswordResetConfirmView, PasswordResetView
 from django.core.cache import cache
 from django.shortcuts import redirect
@@ -37,7 +38,7 @@ class ResetRequestView(PasswordResetView):
 
     def form_valid(self, form):
         address = form.cleaned_data["email"].strip().lower()
-        ip = self.request.META.get("REMOTE_ADDR", "")
+        ip = client_ip(self.request)
         too_many = _hit(f"pwreset-ip:{ip}", RESET_PER_IP) | _hit(f"pwreset-addr:{address}", RESET_PER_ADDRESS)
         if too_many:
             return redirect(self.success_url)  # looks the same, sends nothing

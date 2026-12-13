@@ -1,0 +1,56 @@
+name: Tests and security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: ledgerwise_db
+          POSTGRES_USER: ledgerwise_user
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledgerwise_user"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      DJANGO_SETTINGS_MODULE: Ledgerwise.settings.local
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else-0123456789abcdef
+      DB_PASSWORD: ci-only-password
+      DB_HOST: localhost
+      REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: System libraries for PDF generation
+        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 shared-mime-info
+      - run: pip install -r requirements.txt
+      - name: Django system check (production rules)
+        run: python manage.py check --deploy --fail-level ERROR
+      - name: No missing migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Tests (on Postgres)
+        run: python manage.py test --parallel 4
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Known vulnerabilities in pinned packages
+        run: pip install pip-audit && pip-audit -r requirements.txt --no-deps --disable-pip

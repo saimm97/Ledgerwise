@@ -17,6 +17,7 @@ from django.views.generic import DetailView
 
 from accounts.forms import AvatarForm
 from accounts.models import User
+from Ledgerwise.security import client_ip
 from Ledgerwise.mixins import visible_projects
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ LOGIN_LOCKOUT_SECONDS = 15 * 60
 
 def _login_throttle_key(request):
     username = request.POST.get("username", "").strip().lower()
-    return f"login-fail:{request.META.get('REMOTE_ADDR', '')}:{username}"
+    return f"login-fail:{client_ip(request)}:{username}"
 
 
 def _login_failures(key):

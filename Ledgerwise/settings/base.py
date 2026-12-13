@@ -51,6 +51,27 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 # Set TRUST_PROXY_SSL_HEADER=True only behind a proxy that sets X-Forwarded-Proto itself (nginx, an AWS load balancer).
+# How many trusted proxies / load balancers sit in front of the app (0 = none). Used to find the visitor's
+# real address for the login lockout. A wrong number lets visitors fake their address, so set it exactly.
+TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
+
+# Sign people out after a period of inactivity. Every request renews the clock.
+SESSION_IDLE_MINUTES = int(os.getenv("SESSION_IDLE_MINUTES", "60"))
+SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Content-Security-Policy: the browser only runs scripts from this site. Set CSP_REPORT_ONLY=True to log
+# violations in the browser console without blocking while you check a new page; CSP_ENABLED=False turns it off.
+CSP_ENABLED = env_bool("CSP_ENABLED", True)
+CSP_REPORT_ONLY = env_bool("CSP_REPORT_ONLY", False)
+
+# The Django admin is a high-value target: serve it from a URL of your choosing (no leading slash, ends with /).
+ADMIN_URL = os.getenv("ADMIN_URL", "admin/").strip().lstrip("/")
+if ADMIN_URL and not ADMIN_URL.endswith("/"):
+    ADMIN_URL += "/"
+
 if env_bool("TRUST_PROXY_SSL_HEADER", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
@@ -77,6 +98,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'Ledgerwise.security.SecurityHeadersMiddleware',
     'Ledgerwise.middleware.FriendlyErrorPagesMiddleware',
 ]
 
@@ -95,6 +117,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'Ledgerwise.security.csp_nonce',
             ],
         },
     },
