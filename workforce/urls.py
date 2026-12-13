@@ -18,8 +18,12 @@ from .views import (
     LeaveCancelView,
     LeaveApprovalListView,
     LeaveDecideView,
+    EmployeeDetailView,
 )
 
+from .admin_views import (
+    EmployeeDeleteView, EmployeeUpdateView, TimesheetAdminDeleteView, TimesheetAdminUpdateView,
+)
 from .adjustment_views import (
     AdjustmentsView, AllowanceCreateView, AllowanceToggleView, AllowanceUpdateView,
     RecoveryCreateView, RecoveryToggleView, RecoveryUpdateView,
@@ -36,6 +40,11 @@ urlpatterns = [
     path("payroll/<uuid:pk>/", PayrollRunDetailView.as_view(), name="payroll_run_detail"),
     path("payslip/<uuid:pk>/", PayslipView.as_view(), name="payslip"),
     path("payslip/<uuid:pk>/pdf/", PayslipPDFView.as_view(), name="payslip_pdf"),
+    path("employee/<uuid:pk>/", EmployeeDetailView.as_view(), name="employee_detail"),
+    path("employee/<uuid:pk>/edit/", EmployeeUpdateView.as_view(), name="employee_edit"),
+    path("employee/<uuid:pk>/delete/", EmployeeDeleteView.as_view(), name="employee_delete"),
+    path("admin/<uuid:pk>/edit/", TimesheetAdminUpdateView.as_view(), name="timesheet_admin_edit"),
+    path("admin/<uuid:pk>/delete/", TimesheetAdminDeleteView.as_view(), name="timesheet_admin_delete"),
     path("employee/<uuid:pk>/payroll/", EmployeePayrollHistoryView.as_view(), name="employee_payroll_history"),
     path("create/", PayrollRunCreateView.as_view(), name="payroll_run_create"),
     path("my/", MyPayrollView.as_view(), name="my_payroll"),
