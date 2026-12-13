@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block content %}
 <div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Company Expenses Pending Approval</h1></div></div></div>
 
@@ -7,6 +8,7 @@
 <table class="table">
   <thead>
     <tr>
+      <th>ID</th>
       <th>Description</th>
       <th>Amount</th>
       <th>Employee</th>
@@ -19,6 +21,7 @@
   <tbody>
     {% for expense in expenses %}
     <tr>
+      <td class="id-cell" title="{{ expense.pk }}">{{ expense.pk|short_id }}</td>
       <td>{{ expense.description }}</td>
       <td>{{ expense.amount }}</td>
       <td>{{ expense.employee.user.get_full_name|default:expense.employee.user.email }}</td>
@@ -33,7 +36,7 @@
     </tr>
     {% empty %}
     <tr>
-      <td colspan="7">No pending company expenses.</td>
+      <td colspan="8">No pending company expenses.</td>
     </tr>
     {% endfor %}
   </tbody>

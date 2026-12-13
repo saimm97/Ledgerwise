@@ -51,6 +51,7 @@ from .filters import (
 )
 from .models import ExpenseCategory
 from .tasks import send_invoice_email, send_payment_invoice_email
+from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, id_col, requested_format
 from Ledgerwise.filtering import active_count, filter_bar, query_string
 from workforce.models import EmployeeProfile
 
@@ -67,10 +68,32 @@ def _visible_expenses(user, queryset):
     return queryset.filter(Q(employee=profile) | Q(project__project_manager=profile))
 
 
-class ExpenseFilterMixin:
-    """Filter bar for the two expense lists. Subclasses say whether the project filter applies."""
+def _person(user):
+    return (user.get_full_name() or user.email) if user else ""
+
+
+class ExpenseFilterMixin(ExportMixin):
+    """Filter bar and CSV/Excel/PDF export for the expense lists. Subclasses say whether the project filter applies."""
     with_project = True
     paginate_by = 25
+    export_title = "Expenses"
+    export_name = "expenses"
+
+    def get_export_columns(self):
+        columns = [
+            id_col(), col("Date", "expense_date", "date"),
+            col("Employee", lambda e: _person(e.employee.user)), col("Designation", "employee.job_title"),
+        ]
+        if self.with_project:
+            columns.append(col("Project", "project.name"))
+        return columns + [
+            col("Category", "category.name"), col("Description", "description"), col("Amount", "amount", "money"),
+            col("Currency", "currency"), col("Status", "get_status_display"), col("Approved by", lambda e: _person(e.approved_by)),
+            col("Approved on", "approved_at", "date"), col("Invoice no", "invoice.invoice_no"),
+        ]
+
+    def get_export_rows(self):
+        return self.get_queryset().select_related("approved_by")
 
     def base_queryset(self):
         raise NotImplementedError
@@ -429,8 +452,16 @@ def company_invoices_view(request, company_id):
     invoices, filters = filter_company_invoices(Invoice.objects.filter(company=company).select_related("project", "client"), request.GET)
     for problem in filters.errors:
         messages.warning(request, problem)
+    fmt = requested_format(request)
+    if fmt:
+        return export_response(fmt, title="Invoices", name="invoices", params=request.GET, rows=invoices, columns=[
+            id_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "client.name"),
+            col("Issued", "issue_date", "date"), col("Due", "due_date", "date"), col("Subtotal", "subtotal", "money"),
+            col("Tax", "tax_amount", "money"), col("Discount", "discount_amount", "money"), col("Total", "total_amount", "money"),
+            col("Status", "get_status_display")])
     projects = company.projects.all()
     context = {
+        "export_formats": FORMATS,
         "company": company,
         "projects": projects,
         "invoices": invoices,
@@ -458,11 +489,19 @@ def select_project_invoices(request, company_id):
 
 # --------------------------------------------------------------------------- client billing
 
-class ProjectPaymentInvoiceListView(SecureViewMixin, ListView):
+class ProjectPaymentInvoiceListView(ExportMixin, SecureViewMixin, ListView):
     model = ProjectPaymentInvoice
     template_name = "finance/project_payment_invoice_list.html"
     context_object_name = "invoices"
     required_perm = FINANCE_MANAGER_PERM
+    export_title = "Client billing"
+    export_name = "client-billing"
+    export_columns = [
+        id_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "project.client.name"),
+        col("Issued", "issue_date", "date"), col("Due", "due_date", "date"), col("Currency", "currency"),
+        col("Amount", "total_amount", "money"), col("Paid", "paid", "money"), col("Balance due", "balance", "money"),
+        col("Status", "state"), col("Sent to client", "invoice_sent", "bool"), col("Description", "description"),
+    ]
 
     paginate_by = 25
 
@@ -559,6 +598,13 @@ def project_invoice_payments(request, invoice_id):
     payments, filters = filter_payments(invoice.payments.all(), request.GET)
     for problem in filters.errors:
         messages.warning(request, problem)
+    fmt = requested_format(request)
+    if fmt:
+        return export_response(fmt, title=f"Payments for invoice {invoice.invoice_no}", name=f"payments-{invoice.invoice_no}", params=request.GET,
+                               rows=payments.select_related("received_by"), columns=[
+            id_col(), col("Paid on", "paid_at", "date"), col("Amount", "amount", "money"), col("Currency", "currency"),
+            col("Status", "get_status_display"), col("Method", "get_payment_method_display"), col("Reference", "transaction_ref"),
+            col("Received by", lambda p: _person(p.received_by))])
     bar = filter_bar(request.GET, [
         {"name": "q", "label": "Reference", "kind": "search", "placeholder": "Transaction reference", "wide": True},
         {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": PaymentStatus.choices},
@@ -569,7 +615,7 @@ def project_invoice_payments(request, invoice_id):
         {"name": "amount_max", "label": "Amount to", "kind": "number", "advanced": True},
         {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [(k, v[0]) for k, v in PAYMENT_SORTS.items() if k != "newest"], "advanced": True},
     ])
-    return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments, "filter_bar": bar})
+    return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments, "filter_bar": bar, "export_formats": FORMATS})
 
 
 # --------------------------------------------------------------------------- edit and delete (administrators)

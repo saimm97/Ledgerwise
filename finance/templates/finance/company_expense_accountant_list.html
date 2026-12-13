@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block title %}All Company Expenses (Accountant){% endblock %}
 {% block page_name %}All Company Expenses (Accountant){% endblock %}
 
@@ -13,7 +14,8 @@
       <table class="table table-striped">
         <thead>
           <tr>
-            <th>Date</th>
+            <th>ID</th>
+      <th>Date</th>
             <th>Employee</th>
             <th>Designation</th>
             <th>Project</th>
@@ -26,7 +28,8 @@
         <tbody>
           {% for expense in expenses %}
           <tr>
-  <td>{{ expense.expense_date }}</td>
+  <td class="id-cell" title="{{ expense.pk }}">{{ expense.pk|short_id }}</td>
+      <td>{{ expense.expense_date }}</td>
   <td>{{ expense.employee.user.get_full_name|default:expense.employee.user.email }}</td>
   <td>{{ expense.employee.job_title|default:'-' }}</td>
   <td>
@@ -53,7 +56,7 @@
   </td>
 </tr>
           {% empty %}
-          <tr><td colspan="8">No expenses found</td></tr>
+          <tr><td colspan="9">No expenses found</td></tr>
           {% endfor %}
         </tbody>
       </table>
