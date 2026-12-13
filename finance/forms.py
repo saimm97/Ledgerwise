@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from .models import Expense, PaymentMethod, ProjectPaymentInvoice
 from operations.models import Project
@@ -114,7 +116,7 @@ class ClientBillingInvoiceForm(forms.ModelForm):
 class ProjectPaymentInvoiceForm(forms.ModelForm):
     class Meta:
         model = ProjectPaymentInvoice
-        fields = ["project", "amount","description",  "tax_percentage", "discount_amount", "due_date"]
+        fields = ["project", "amount", "currency", "description", "tax_percentage", "discount_amount", "due_date"]
         widgets = {
             "due_date": forms.DateInput(attrs={"type": "date"}),
         }
@@ -124,18 +126,25 @@ class ProjectPaymentInvoiceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["project"].queryset = Project.objects.filter(company_id=user.company_id)
         self.instance.company_id = user.company_id
+        company_currency = getattr(getattr(user, "company", None), "currency", "") or "USD"
+        if not self.instance.pk and company_currency in dict(self.fields["currency"].choices):
+            self.fields["currency"].initial = company_currency
+        self.company_currency = company_currency
 
-    def clean_amount(self):
-        amount = self.cleaned_data.get("amount")
-        project = self.cleaned_data.get("project")
-        if project:
-            total_invoiced = sum(inv.amount for inv in project.payment_invoices.all())
-            remaining_budget = project.budget - total_invoiced
-            if amount > remaining_budget:
-                raise forms.ValidationError(
-                    f"Amount cannot exceed remaining project budget ({remaining_budget})."
-                )
-        return amount
+    def clean(self):
+        cleaned = super().clean()
+        # Keep the budget check in clean() so it can see the chosen currency (field order is not guaranteed).
+        amount, project, currency = cleaned.get("amount"), cleaned.get("project"), cleaned.get("currency")
+        if amount is not None and project and currency == self.company_currency:
+            # The project budget is in the company currency, so it can only be compared with invoices in that currency.
+            invoiced = sum(
+                (inv.amount for inv in project.payment_invoices.filter(currency=self.company_currency).exclude(pk=self.instance.pk)),
+                Decimal("0"),
+            )
+            remaining = project.budget - invoiced
+            if amount > remaining:
+                self.add_error("amount", f"Amount cannot exceed remaining project budget ({remaining}).")
+        return cleaned
 
 
 class PaymentForm(forms.ModelForm):
