@@ -2,7 +2,9 @@
 <form method="get" class="card filter-bar mt-3" aria-label="Expense filters">
     <div class="filter-main">
       <div class="filter-field filter-wide"><label for="e-q">Search</label><input type="search" id="e-q" name="q" value="{{ filter_values.q }}" placeholder="Description, category, person"></div>
+      {% if show_status %}
       <div class="filter-field"><label for="e-status">Status</label><select id="e-status" name="status"><option value="">Any status</option>{% for key, label in statuses %}<option value="{{ key }}"{% if filter_values.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {% endif %}
       <div class="filter-field"><label for="e-cat">Category</label><select id="e-cat" name="category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}"{% if filter_values.category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
       {% if show_project_filter %}
       <div class="filter-field"><label for="e-project">Project</label><select id="e-project" name="project"><option value="">All projects</option>{% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>

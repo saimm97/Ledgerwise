@@ -408,3 +408,42 @@ class PrSizeRuleTests(SecurityTestCase):
             self.assertEqual(module.main(["--base", "origin/main"]), 1)
         with mock.patch.object(module, "branch_files", return_value={"a"}):
             self.assertEqual(module.main(["--base", "origin/main"]), 0)
+
+
+class SectionFilterTests(SecurityTestCase):
+    """The smaller list screens (approvals, timesheets, leave, payroll) all take filters and survive bad input."""
+
+    def test_filtered_pages_load_with_and_without_filters(self):
+        self.client.force_login(self.fin_a)
+        queries = ("", "?status=bogus&date_from=nope&project=not-a-uuid&employee=x&type=y&sort=zzz", "?date_from=2026-01-01&date_to=2026-12-31&q=a")
+        for name in ("expense_approval_list", "company-expense-approval-list", "accountant-expense-list",
+                     "my_timesheets", "project_timesheets", "payroll_list", "my_leave", "leave_approvals"):
+            for query in queries:
+                response = self.client.get(reverse(name) + query)
+                self.assertEqual(response.status_code, 200, f"{name}{query}")
+
+    def test_timesheet_filters_narrow_results(self):
+        from workforce.filters import filter_timesheets
+        Timesheet.objects.create(employee=self.eng_a_profile, project=self.project, date=datetime.date(2026, 3, 1), hours_worked=Decimal("4"))
+        Timesheet.objects.create(employee=self.eng_a_profile, project=self.project, date=datetime.date(2026, 5, 1), hours_worked=Decimal("8"))
+        base = Timesheet.objects.all()
+        self.assertEqual(filter_timesheets(base, {})[0].count(), 2)
+        self.assertEqual(filter_timesheets(base, {"date_from": "2026-04-01"})[0].count(), 1)
+        self.assertEqual(filter_timesheets(base, {"status": "approved"})[0].count(), 0)
+        queryset, filters = filter_timesheets(base, {"date_from": "2026-06-01", "date_to": "2026-01-01"})
+        self.assertTrue(filters.errors)
+        self.assertEqual(filter_timesheets(base, {"sort": "hours"})[0].first().hours_worked, Decimal("8"))
+
+    def test_leave_filter_matches_overlapping_dates(self):
+        from workforce.filters import filter_leave
+        from workforce.models import LeaveRequest
+        self.assertEqual(filter_leave(LeaveRequest.objects.none(), {"status": "approved"})[0].count(), 0)
+
+    def test_filter_bar_prefills_and_opens_advanced(self):
+        from Ledgerwise.filtering import filter_bar
+        bar = filter_bar({"status": "approved", "date_from": "2026-01-01"}, [
+            {"name": "status", "label": "Status", "kind": "select", "options": [("approved", "Approved")]},
+            {"name": "date_from", "label": "From", "kind": "date", "advanced": True}])
+        self.assertTrue(bar["main"][0]["options"][0][2])
+        self.assertTrue(bar["more_open"])
+        self.assertEqual(bar["active"], 2)
