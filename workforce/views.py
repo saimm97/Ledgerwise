@@ -29,12 +29,44 @@ from workforce.models import EmployeeProfile, LeaveRequest, LeaveStatus, Payroll
 from workforce import leave as leave_rules
 from workforce.services import generate_payroll
 
+from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, id_col, requested_format
 from Ledgerwise.filtering import filter_bar
 
 from .filters import filter_leave, filter_payroll_runs, filter_payslips, filter_timesheets
 from .forms import LeaveRequestForm, TimesheetForm
 
 logger = logging.getLogger(__name__)
+
+
+def _who(user):
+    return (user.get_full_name() or user.email) if user else ""
+
+
+def _employee_cols():
+    return [col("Employee", lambda r: _who(r.employee.user)), col("Designation", "employee.job_title")]
+
+
+def payslip_columns(with_employee):
+    return ([id_col(), col("Payslip no", "slip_no")] + (_employee_cols() if with_employee else []) + [
+        col("Period start", "payroll_run.period_start", "date"), col("Period end", "payroll_run.period_end", "date"),
+        col("Designation (at payroll)", "job_title"), col("Pay basis", "salary_type"), col("Hours", "hours_worked", "number"),
+        col("Gross pay", "gross_pay", "money"), col("Deductions", "deductions", "money"), col("Net pay", "net_pay", "money"),
+    ])
+
+
+def leave_columns(with_employee):
+    return [id_col()] + (_employee_cols() if with_employee else []) + [
+        col("Leave type", "leave_type.name"), col("From", "start_date", "date"), col("To", "end_date", "date"),
+        col("Days", "days", "number"), col("Half day", "half_day", "bool"), col("Status", "get_status_display"),
+        col("Reason", "reason"), col("Decided by", lambda r: _who(r.decided_by)), col("Decided on", "decided_at", "date"),
+    ]
+
+
+def timesheet_columns(with_employee):
+    return [id_col(), col("Date", "date", "date")] + (_employee_cols() if with_employee else []) + [
+        col("Project", "project.name"), col("Hours", "hours_worked", "number"), col("Status", "get_status_display"),
+        col("Payment", "get_payed_status_display"), col("Approved by", lambda t: _who(t.approved_by)), col("Approved on", "approved_at", "date"),
+    ]
 
 
 def _warn(request, filters):
@@ -66,7 +98,13 @@ PAID_STATUS = [("unpaid", "Unpaid"), ("paid", "Paid")]
 TIMESHEET_SORTS = [("newest", "Newest first"), ("oldest", "Oldest first"), ("hours", "Most hours")]
 
 
-class MyTimesheetListView(LoginRequiredMixin, ListView):
+class MyTimesheetListView(ExportMixin, LoginRequiredMixin, ListView):
+    export_title = "My timesheets"
+    export_name = "my-timesheets"
+
+    def get_export_columns(self):
+        return timesheet_columns(False)
+
     model = Timesheet
     template_name = "workforce/timesheet/my_list.html"
     context_object_name = "timesheets"
@@ -156,7 +194,13 @@ class TimesheetDeleteView(OwnSubmittedTimesheetMixin, DeleteView):
     template_name = "workforce/timesheet/confirm_delete.html"
 
 
-class ProjectTimesheetListView(SecureViewMixin, ListView):
+class ProjectTimesheetListView(ExportMixin, SecureViewMixin, ListView):
+    export_title = "Project timesheets"
+    export_name = "project-timesheets"
+
+    def get_export_columns(self):
+        return timesheet_columns(True)
+
     """Timesheets on the projects the signed-in user manages."""
     model = Timesheet
     template_name = "workforce/timesheet/project_list.html"
@@ -232,7 +276,13 @@ def _ytd(items):
     return {k: (v or 0) for k, v in agg.items()}
 
 
-class MyPayrollView(LoginRequiredMixin, ListView):
+class MyPayrollView(ExportMixin, LoginRequiredMixin, ListView):
+    export_title = "My payslips"
+    export_name = "my-payslips"
+
+    def get_export_columns(self):
+        return payslip_columns(False)
+
     """The signed-in person's payslip history, newest first, with year-to-date totals."""
     model = PayrollItem
     template_name = "payroll/my_payroll.html"
@@ -304,7 +354,13 @@ class PayslipPDFView(LoginRequiredMixin, View):
         return response
 
 
-class EmployeePayrollHistoryView(LoginRequiredMixin, ListView):
+class EmployeePayrollHistoryView(ExportMixin, LoginRequiredMixin, ListView):
+    export_title = "Pay history"
+    export_name = "pay-history"
+
+    def get_export_columns(self):
+        return payslip_columns(False)
+
     """Every payslip ever issued to one employee (payroll managers, or the employee themself)."""
     template_name = "payroll/employee_history.html"
     context_object_name = "payroll_items"
@@ -338,8 +394,19 @@ class PayrollRunDetailView(PayrollManagerMixin, DetailView):
     def get_queryset(self):
         return PayrollRun.objects.filter(company=self.request.user.company_id)
 
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if fmt:
+            run = self.get_object()
+            items = run.items.select_related("employee__user", "payroll_run").order_by("employee__user__first_name", "employee__user__email")
+            period = f"{run.period_start:%d %b %Y} to {run.period_end:%d %b %Y}"
+            return export_response(fmt, title=f"Payroll {period}", name=f"payroll-{run.period_start:%Y-%m}", params=request.GET,
+                                   rows=items, columns=payslip_columns(True))
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["export_formats"] = FORMATS
         items = self.object.items.select_related("employee__user").order_by("employee__user__first_name", "employee__user__email")
         context["items"] = items
         context["totals"] = _ytd(items)
@@ -377,7 +444,15 @@ class PayrollRunCreateView(PayrollManagerMixin, CreateView):
         return reverse_lazy("payroll_list")
 
 
-class PayrollRunListView(PayrollManagerMixin, ListView):
+class PayrollRunListView(ExportMixin, PayrollManagerMixin, ListView):
+    export_title = "Payroll runs"
+    export_name = "payroll-runs"
+    export_columns = [
+        id_col(), col("Period start", "period_start", "date"), col("Period end", "period_end", "date"), col("Status", "get_status_display"),
+        col("People", "people", "number"), col("Gross", "gross", "money"), col("Deductions", "deducted", "money"), col("Net", "net", "money"),
+        col("Created by", lambda r: _who(r.created_by)), col("Processed on", "processed_at", "date"),
+    ]
+
     model = PayrollRun
     template_name = "payroll/payroll_list.html"
     context_object_name = "payroll_runs"
@@ -407,7 +482,13 @@ class PayrollRunListView(PayrollManagerMixin, ListView):
         return context
 
 
-class MyLeaveView(SecureViewMixin, ListView):
+class MyLeaveView(ExportMixin, SecureViewMixin, ListView):
+    export_title = "My leave requests"
+    export_name = "my-leave"
+
+    def get_export_columns(self):
+        return leave_columns(False)
+
     """Own leave balances for this year and own requests."""
     template_name = "workforce/leave/my_leave.html"
     context_object_name = "requests"
@@ -477,7 +558,13 @@ class LeaveCancelView(SecureViewMixin, View):
         return redirect("my_leave")
 
 
-class LeaveApprovalListView(SecureViewMixin, ListView):
+class LeaveApprovalListView(ExportMixin, SecureViewMixin, ListView):
+    export_title = "Leave awaiting approval"
+    export_name = "leave-approvals"
+
+    def get_export_columns(self):
+        return leave_columns(True)
+
     """Pending leave the signed-in user may decide, plus recent decisions."""
     template_name = "workforce/leave/approvals.html"
     context_object_name = "pending"

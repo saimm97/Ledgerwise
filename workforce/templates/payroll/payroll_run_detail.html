@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block title %}Payroll {{ run.period_start|date:"M Y" }}{% endblock %}
 
 {% block page_header %}
@@ -19,14 +20,17 @@
 </section>
 
 <div class="card"><div class="table-wrapper">
+<div style="display:flex;justify-content:flex-end;margin-bottom:8px;">{% include "partials/export_menu.html" %}</div>
 <table class="table">
   <thead><tr>
-    <th>Person</th><th>Designation</th><th>Pay basis</th><th class="text-right">Hours</th>
+    <th>ID</th>
+      <th>Person</th><th>Designation</th><th>Pay basis</th><th class="text-right">Hours</th>
     <th class="text-right">Gross</th><th class="text-right">Deductions</th><th class="text-right">Net</th><th></th>
   </tr></thead>
   <tbody>
     {% for item in items %}
     <tr>
+      <td class="id-cell" title="{{ item.pk }}">{{ item.pk|short_id }}</td>
       <td><strong>{{ item.employee.user.get_full_name|default:item.employee.user.email }}</strong></td>
       <td>{{ item.job_title|default:item.employee.job_title|default:'-' }}</td>
       <td>{{ item.pay_basis }}</td>
@@ -41,7 +45,7 @@
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="8" class="text-center text-muted" style="padding:32px;">No one was paid in this run. Payroll only includes approved, unpaid timesheets.</td></tr>
+    <tr><td colspan="9" class="text-center text-muted" style="padding:32px;">No one was paid in this run. Payroll only includes approved, unpaid timesheets.</td></tr>
     {% endfor %}
   </tbody>
   {% if items %}<tfoot><tr>

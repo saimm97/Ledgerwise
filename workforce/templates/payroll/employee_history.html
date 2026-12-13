@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block title %}Pay history{% endblock %}
 
 {% block page_header %}
@@ -17,10 +18,12 @@
 {% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 <div class="card"><div class="table-wrapper">
 <table class="table">
-  <thead><tr><th>Payslip</th><th>Period</th><th>Pay basis</th><th class="text-right">Gross</th><th class="text-right">Deductions</th><th class="text-right">Net</th><th></th></tr></thead>
+  <thead><tr><th>ID</th>
+      <th>Payslip</th><th>Period</th><th>Pay basis</th><th class="text-right">Gross</th><th class="text-right">Deductions</th><th class="text-right">Net</th><th></th></tr></thead>
   <tbody>
     {% for item in payroll_items %}
     <tr>
+      <td class="id-cell" title="{{ item.pk }}">{{ item.pk|short_id }}</td>
       <td>{{ item.slip_no|default:"-" }}</td>
       <td>{{ item.payroll_run.period_start|date:"d M Y" }} to {{ item.payroll_run.period_end|date:"d M Y" }}</td>
       <td>{{ item.pay_basis }}</td>
@@ -30,7 +33,7 @@
         <a class="btn btn-primary btn-sm" href="{% url 'payslip_pdf' item.id %}">PDF</a></td>
     </tr>
     {% empty %}
-    <tr><td colspan="7" class="text-center text-muted" style="padding:32px;">No payslips have been issued yet.</td></tr>
+    <tr><td colspan="8" class="text-center text-muted" style="padding:32px;">No payslips have been issued yet.</td></tr>
     {% endfor %}
   </tbody>
 </table>

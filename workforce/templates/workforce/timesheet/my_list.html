@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block title %}My Timesheets{% endblock %}
 
 {% block content %}
@@ -14,6 +15,7 @@
 <table class="table">
   <thead>
     <tr>
+      <th>ID</th>
       <th>Date</th>
       <th>Project</th>
       <th>Hours</th>
@@ -24,6 +26,7 @@
   <tbody>
     {% for ts in timesheets %}
     <tr>
+      <td class="id-cell" title="{{ ts.pk }}">{{ ts.pk|short_id }}</td>
       <td>{{ ts.date }}</td>
       <td>{{ ts.project.name }}</td>
       <td>{{ ts.hours_worked }}</td>
@@ -38,7 +41,7 @@
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="5" class="text-muted">No timesheets match.</td></tr>
+    <tr><td colspan="6" class="text-muted">No timesheets match.</td></tr>
     {% endfor %}
   </tbody>
 </table>
