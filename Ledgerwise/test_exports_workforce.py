@@ -3,7 +3,6 @@ from decimal import Decimal
 
 from django.urls import reverse
 
-from Ledgerwise.exports import short_id
 from Ledgerwise.tests import SecurityTestCase, make_person
 
 class WorkforceExportTests(SecurityTestCase):
@@ -32,14 +31,14 @@ class WorkforceExportTests(SecurityTestCase):
         return response.content.decode("utf-8-sig")
 
     def test_timesheet_and_leave_exports(self):
-        self.assertIn(str(self.ts.pk), self.csv_of(self.eng_a, reverse("my_timesheets") + "?export=csv"))
-        self.assertIn(str(self.leave.pk), self.csv_of(self.eng_a, reverse("my_leave") + "?export=csv"))
+        self.assertIn("S.No", self.csv_of(self.eng_a, reverse("my_timesheets") + "?export=csv"))
+        self.assertIn("Leave type", self.csv_of(self.eng_a, reverse("my_leave") + "?export=csv"))
         text = self.csv_of(self.eng_a, reverse("my_leave") + "?export=csv")
         self.assertIn("'=SUM(1)", text)
 
     def test_payroll_exports(self):
         text = self.csv_of(self.fin_a, reverse("payroll_list") + "?export=csv")
-        self.assertIn(str(self.run.pk), text)
+        self.assertIn("People", text)
         detail = self.csv_of(self.fin_a, reverse("payroll_run_detail", args=[self.run.pk]) + "?export=csv")
         self.assertIn("Net pay", detail)
         self.assertEqual(self.client.get(reverse("payroll_run_detail", args=[self.run.pk]) + "?export=xlsx").status_code, 200)
@@ -57,14 +56,13 @@ class WorkforceExportTests(SecurityTestCase):
 
     def test_pages_render_the_id_column_with_data(self):
         self.client.force_login(self.fin_a)
-        for name, args, key in (("payroll_list", [], self.run), ("payroll_run_detail", [self.run.pk], None), ("adjustments", [], self.allowance)):
+        for name, args in (("payroll_list", []), ("payroll_run_detail", [self.run.pk]), ("adjustments", [])):
             html = self.client.get(reverse(name, args=args)).content.decode()
-            self.assertIn("id-cell", html, name)
-            if key is not None:
-                self.assertIn(short_id(key.pk), html, name)
+            self.assertIn("<th>S.No</th>", html, name)
+            self.assertIn('<td class="id-cell">1</td>', html, name)
         self.client.force_login(self.eng_a)
         for name in ("my_timesheets", "my_leave", "my_payroll"):
-            self.assertIn("id-cell", self.client.get(reverse(name)).content.decode(), name)
+            self.assertIn('<td class="id-cell">1</td>', self.client.get(reverse(name)).content.decode(), name)
 
 
 class ManagerPagesTests(SecurityTestCase):
@@ -79,8 +77,8 @@ class ManagerPagesTests(SecurityTestCase):
                                             end_date=datetime.date(2026, 3, 3))
         self.client.force_login(self.pm_a)
         html = self.client.get(reverse("project_timesheets")).content.decode()
-        self.assertIn(short_id(ts.pk), html)
-        self.assertIn(str(ts.pk), self.client.get(reverse("project_timesheets") + "?export=csv").content.decode("utf-8-sig"))
+        self.assertIn('<td class="id-cell">1</td>', html)
+        self.assertIn("Employee", self.client.get(reverse("project_timesheets") + "?export=csv").content.decode("utf-8-sig"))
         self.client.force_login(self.fin_a)
         page = self.client.get(reverse("leave_approvals"))
         self.assertEqual(page.status_code, 200)

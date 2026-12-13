@@ -29,7 +29,7 @@ from workforce.models import EmployeeProfile, LeaveRequest, LeaveStatus, Payroll
 from workforce import leave as leave_rules
 from workforce.services import generate_payroll
 
-from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, id_col, requested_format
+from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, serial_col, requested_format
 from Ledgerwise.filtering import filter_bar
 
 from .filters import filter_leave, filter_payroll_runs, filter_payslips, filter_timesheets
@@ -47,7 +47,7 @@ def _employee_cols():
 
 
 def payslip_columns(with_employee):
-    return ([id_col(), col("Payslip no", "slip_no")] + (_employee_cols() if with_employee else []) + [
+    return ([serial_col(), col("Payslip no", "slip_no")] + (_employee_cols() if with_employee else []) + [
         col("Period start", "payroll_run.period_start", "date"), col("Period end", "payroll_run.period_end", "date"),
         col("Designation (at payroll)", "job_title"), col("Pay basis", "salary_type"), col("Hours", "hours_worked", "number"),
         col("Gross pay", "gross_pay", "money"), col("Deductions", "deductions", "money"), col("Net pay", "net_pay", "money"),
@@ -55,7 +55,7 @@ def payslip_columns(with_employee):
 
 
 def leave_columns(with_employee):
-    return [id_col()] + (_employee_cols() if with_employee else []) + [
+    return [serial_col()] + (_employee_cols() if with_employee else []) + [
         col("Leave type", "leave_type.name"), col("From", "start_date", "date"), col("To", "end_date", "date"),
         col("Days", "days", "number"), col("Half day", "half_day", "bool"), col("Status", "get_status_display"),
         col("Reason", "reason"), col("Decided by", lambda r: _who(r.decided_by)), col("Decided on", "decided_at", "date"),
@@ -63,7 +63,7 @@ def leave_columns(with_employee):
 
 
 def timesheet_columns(with_employee):
-    return [id_col(), col("Date", "date", "date")] + (_employee_cols() if with_employee else []) + [
+    return [serial_col(), col("Date", "date", "date")] + (_employee_cols() if with_employee else []) + [
         col("Project", "project.name"), col("Hours", "hours_worked", "number"), col("Status", "get_status_display"),
         col("Payment", "get_payed_status_display"), col("Approved by", lambda t: _who(t.approved_by)), col("Approved on", "approved_at", "date"),
     ]
@@ -448,7 +448,7 @@ class PayrollRunListView(ExportMixin, PayrollManagerMixin, ListView):
     export_title = "Payroll runs"
     export_name = "payroll-runs"
     export_columns = [
-        id_col(), col("Period start", "period_start", "date"), col("Period end", "period_end", "date"), col("Status", "get_status_display"),
+        serial_col(), col("Period start", "period_start", "date"), col("Period end", "period_end", "date"), col("Status", "get_status_display"),
         col("People", "people", "number"), col("Gross", "gross", "money"), col("Deductions", "deducted", "money"), col("Net", "net", "money"),
         col("Created by", lambda r: _who(r.created_by)), col("Processed on", "processed_at", "date"),
     ]

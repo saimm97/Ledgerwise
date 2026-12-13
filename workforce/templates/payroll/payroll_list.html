@@ -16,7 +16,7 @@
 <table class="table">
   <thead>
     <tr>
-      <th>ID</th>
+      <th>S.No</th>
       <th>Period</th>
       <th>Status</th>
       <th class="text-right">People</th>
@@ -30,7 +30,7 @@
   <tbody>
     {% for run in payroll_runs %}
       <tr>
-        <td class="id-cell" title="{{ run.pk }}">{{ run.pk|short_id }}</td>
+        <td class="id-cell">{% serial forloop %}</td>
       <td><strong>{{ run.period_start|date:"d M Y" }} to {{ run.period_end|date:"d M Y" }}</strong></td>
         <td><span class="badge badge-status" data-status="{{ run.status }}">{{ run.get_status_display }}</span></td>
         <td class="text-right">{{ run.people }}</td>

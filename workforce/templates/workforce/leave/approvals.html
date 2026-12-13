@@ -10,11 +10,11 @@
 {% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 <div class="card">
   <div class="table-wrapper"><table class="table">
-    <thead><tr><th>ID</th>
+    <thead><tr><th>S.No</th>
       <th>Employee</th><th>Designation</th><th>Type</th><th>From</th><th>To</th><th class="text-right">Days</th><th>Reason</th><th></th></tr></thead>
     <tbody>
       {% for r in pending %}<tr>
-        <td class="id-cell" title="{{ r.pk }}">{{ r.pk|short_id }}</td>
+        <td class="id-cell">{% serial forloop %}</td>
       <td>{{ r.employee.user.get_full_name|default:r.employee.user.email }}</td>
         <td>{{ r.employee.job_title|default:'-' }}</td>
         <td>{{ r.leave_type.name }}</td><td>{{ r.start_date|date:"d M Y" }}</td><td>{{ r.end_date|date:"d M Y" }}</td>

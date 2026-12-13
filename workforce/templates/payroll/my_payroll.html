@@ -25,7 +25,7 @@
 <table class="table">
   <thead>
     <tr>
-      <th>ID</th>
+      <th>S.No</th>
       <th>Payslip</th>
       <th>Period</th>
       <th class="text-right">Hours</th>
@@ -38,7 +38,7 @@
   <tbody>
     {% for item in payroll_items %}
       <tr>
-        <td class="id-cell" title="{{ item.pk }}">{{ item.pk|short_id }}</td>
+        <td class="id-cell">{% serial forloop %}</td>
       <td>{{ item.slip_no|default:"-" }}</td>
         <td>{{ item.payroll_run.period_start|date:"d M Y" }} to {{ item.payroll_run.period_end|date:"d M Y" }}</td>
         <td class="text-right">{{ item.hours_worked|floatformat:2 }}</td>
