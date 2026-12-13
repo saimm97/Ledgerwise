@@ -31,13 +31,13 @@
                     <td>{{ expense.employee }}</td>
                     <td>{{ expense.project }}</td>
                     <td>{{ expense.category }}</td>
-                    <td>{{ expense.amount }} {{ expense.currency }}</td>
+                    <td class="nowrap">{{ expense.amount }} {{ expense.currency }}</td>
                     <td>
                         <span class="badge badge-status" data-status="{{ expense.status|lower }}">
                             {{ expense.status|title }}
                         </span>
                     </td>
-                    <td>{{ expense.expense_date }}</td>
+                    <td class="nowrap">{{ expense.expense_date|date:"d M Y" }}</td>
                     <td><div class="row-actions">
                       {% if perms.finance.change_expense %}<a href="{% url 'expense-edit' expense.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
                       {% if perms.finance.delete_expense %}<a href="{% url 'expense-delete' expense.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}

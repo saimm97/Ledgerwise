@@ -4,35 +4,32 @@
   <p class="page-subtitle">What clients have been billed, in which currency, and what is still owed.</p></div></div></div>
 <a href="{% url 'project-payment-invoice-add' %}" class="btn btn-primary">+ Add Invoice</a>
 
-<form method="get" class="card filter-bar mt-3 mb-4" aria-label="Invoice filters">
-  <div class="filter-grid">
-    <div class="filter-field filter-wide"><label for="i-q">Search</label>
-      <input type="search" id="i-q" name="q" value="{{ filter_values.q }}" placeholder="Invoice no, project, client, description"></div>
-    <div class="filter-field"><label for="i-project">Project</label>
-      <select id="i-project" name="project"><option value="">Any</option>
-        {% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
-    <div class="filter-field"><label for="i-client">Client</label>
-      <select id="i-client" name="client"><option value="">Any</option>
-        {% for c in clients %}<option value="{{ c.pk }}"{% if filter_values.client == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
-    <div class="filter-field"><label for="i-status">Status</label>
-      <select id="i-status" name="status"><option value="">Any</option>
-        {% for key, label in statuses %}<option value="{{ key }}"{% if filter_values.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="filter-field"><label for="i-currency">Currency</label>
-      <select id="i-currency" name="currency"><option value="">Any</option>
-        {% for code, label in currency_choices %}<option value="{{ code }}"{% if filter_values.currency == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="filter-field"><label for="i-if">Issued from</label><input type="date" id="i-if" name="issued_from" value="{{ filter_values.issued_from }}"></div>
-    <div class="filter-field"><label for="i-it">Issued to</label><input type="date" id="i-it" name="issued_to" value="{{ filter_values.issued_to }}"></div>
-    <div class="filter-field"><label for="i-df">Due from</label><input type="date" id="i-df" name="due_from" value="{{ filter_values.due_from }}"></div>
-    <div class="filter-field"><label for="i-dt">Due to</label><input type="date" id="i-dt" name="due_to" value="{{ filter_values.due_to }}"></div>
-    <div class="filter-field"><label for="i-amin">Amount min</label><input type="number" step="0.01" id="i-amin" name="amount_min" value="{{ filter_values.amount_min }}"></div>
-    <div class="filter-field"><label for="i-amax">Amount max</label><input type="number" step="0.01" id="i-amax" name="amount_max" value="{{ filter_values.amount_max }}"></div>
-    <div class="filter-field"><label for="i-sort">Sort by</label>
-      <select id="i-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="filter-field"><label><input type="checkbox" name="outstanding" value="1"{% if filter_values.outstanding %} checked{% endif %}> Only invoices with a balance due</label></div>
-    <div class="filter-actions"><button type="submit" class="btn btn-primary btn-sm">Filter</button>
-      <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a></div>
-  </div>
-</form>
+<form method="get" class="card filter-bar mt-3" aria-label="Invoice filters">
+    <div class="filter-main">
+      <div class="filter-field filter-wide"><label for="i-q">Search</label><input type="search" id="i-q" name="q" value="{{ filter_values.q }}" placeholder="Invoice no, project, client"></div>
+      <div class="filter-field"><label for="i-project">Project</label><select id="i-project" name="project"><option value="">All projects</option>{% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="i-client">Client</label><select id="i-client" name="client"><option value="">All clients</option>{% for c in clients %}<option value="{{ c.pk }}"{% if filter_values.client == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="i-status">Status</label><select id="i-status" name="status"><option value="">Any status</option>{% for key, label in statuses %}<option value="{{ key }}"{% if filter_values.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="i-currency">Currency</label><select id="i-currency" name="currency"><option value="">Any currency</option>{% for code, label in currency_choices %}<option value="{{ code }}"{% if filter_values.currency == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="filter-actions">
+        <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      </div>
+    </div>
+    <details class="filter-more"{% if filter_values.issued_from or filter_values.issued_to or filter_values.due_from or filter_values.due_to or filter_values.amount_min or filter_values.amount_max or filter_values.outstanding %} open{% endif %}>
+      <summary>More filters{% if filter_values.issued_from or filter_values.issued_to or filter_values.due_from or filter_values.due_to or filter_values.amount_min or filter_values.amount_max or filter_values.outstanding %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
+    <div class="filter-main">
+      <div class="filter-field"><label for="i-if">Issued from</label><input type="date" id="i-if" name="issued_from" value="{{ filter_values.issued_from }}"></div>
+      <div class="filter-field"><label for="i-it">Issued to</label><input type="date" id="i-it" name="issued_to" value="{{ filter_values.issued_to }}"></div>
+      <div class="filter-field"><label for="i-df">Due from</label><input type="date" id="i-df" name="due_from" value="{{ filter_values.due_from }}"></div>
+      <div class="filter-field"><label for="i-dt">Due to</label><input type="date" id="i-dt" name="due_to" value="{{ filter_values.due_to }}"></div>
+      <div class="filter-field"><label for="i-amin">Amount from</label><input type="number" step="0.01" id="i-amin" name="amount_min" value="{{ filter_values.amount_min }}" placeholder="0.00"></div>
+      <div class="filter-field"><label for="i-amax">Amount to</label><input type="number" step="0.01" id="i-amax" name="amount_max" value="{{ filter_values.amount_max }}" placeholder="0.00"></div>
+      <div class="filter-field"><label for="i-sort">Sort by</label><select id="i-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="filter-field filter-check"><label><input type="checkbox" name="outstanding" value="1"{% if filter_values.outstanding %} checked{% endif %}> Balance due only</label></div>
+    </div>
+    </details>
+  </form>
 
 {% if totals %}
 <section class="grid grid-3 mb-4" aria-label="Totals by currency">
@@ -58,8 +55,8 @@
       <td>{{ invoice.invoice_no }}</td>
       <td>{{ invoice.project.name }}</td>
       <td>{{ invoice.project.client.name|default:"-" }}</td>
-      <td>{{ invoice.issue_date|date:"d M Y" }}</td>
-      <td>{{ invoice.due_date|date:"d M Y" }}</td>
+      <td class="nowrap">{{ invoice.issue_date|date:"d M Y" }}</td>
+      <td class="nowrap">{{ invoice.due_date|date:"d M Y" }}</td>
       <td>{{ invoice.currency }}</td>
       <td>{{ invoice.total_amount }}</td>
       <td>{{ invoice.paid }}</td>

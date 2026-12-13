@@ -11,25 +11,29 @@
 </div>
 {% endif %}
 
-    <form method="get" class="card filter-bar mb-4" aria-label="Project filters">
-      <div class="filter-grid">
-        <div class="filter-field filter-wide"><label for="p-q">Search</label><input type="search" id="p-q" name="q" value="{{ filter_values.q }}" placeholder="Project, client, manager, description"></div>
-        <div class="filter-field"><label for="p-status">Status</label>
-          <select id="p-status" name="status"><option value="">Any</option>{% for s in statuses %}<option value="{{ s }}"{% if filter_values.status == s %} selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label for="p-manager">Manager</label>
-          <select id="p-manager" name="manager"><option value="">Any</option><option value="none"{% if filter_values.manager == "none" %} selected{% endif %}>Not assigned</option>
-            {% for m in managers %}<option value="{{ m.pk }}"{% if filter_values.manager == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.user.get_full_name|default:m.user.email }}</option>{% endfor %}</select></div>
-        <div class="filter-field"><label for="p-rf">Registered from</label><input type="date" id="p-rf" name="registered_from" value="{{ filter_values.registered_from }}"></div>
-        <div class="filter-field"><label for="p-rt">Registered to</label><input type="date" id="p-rt" name="registered_to" value="{{ filter_values.registered_to }}"></div>
-        <div class="filter-field"><label for="p-sf">Started from</label><input type="date" id="p-sf" name="started_from" value="{{ filter_values.started_from }}"></div>
-        <div class="filter-field"><label for="p-st">Started to</label><input type="date" id="p-st" name="started_to" value="{{ filter_values.started_to }}"></div>
-        <div class="filter-field"><label for="p-bmin">Budget min</label><input type="number" step="0.01" id="p-bmin" name="budget_min" value="{{ filter_values.budget_min }}"></div>
-        <div class="filter-field"><label for="p-bmax">Budget max</label><input type="number" step="0.01" id="p-bmax" name="budget_max" value="{{ filter_values.budget_max }}"></div>
-        <div class="filter-field"><label for="p-sort">Sort by</label>
-          <select id="p-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="filter-actions"><button type="submit" class="btn btn-primary btn-sm">Filter</button><a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a></div>
+    <form method="get" class="card filter-bar" aria-label="Project filters">
+    <div class="filter-main">
+      <div class="filter-field filter-wide"><label for="p-q">Search</label><input type="search" id="p-q" name="q" value="{{ filter_values.q }}" placeholder="Project, client, manager"></div>
+      <div class="filter-field"><label for="p-status">Status</label><select id="p-status" name="status"><option value="">Any status</option>{% for s in statuses %}<option value="{{ s }}"{% if filter_values.status == s %} selected{% endif %}>{{ s|title }}</option>{% endfor %}</select></div>
+      <div class="filter-field"><label for="p-manager">Manager</label><select id="p-manager" name="manager"><option value="">Any manager</option><option value="none"{% if filter_values.manager == "none" %} selected{% endif %}>Not assigned</option>{% for m in managers %}<option value="{{ m.pk }}"{% if filter_values.manager == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.user.get_full_name|default:m.user.email }}</option>{% endfor %}</select></div>
+      <div class="filter-actions">
+        <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
       </div>
-    </form>
+    </div>
+    <details class="filter-more"{% if filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} open{% endif %}>
+      <summary>More filters{% if filter_values.registered_from or filter_values.registered_to or filter_values.started_from or filter_values.started_to or filter_values.budget_min or filter_values.budget_max %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
+    <div class="filter-main">
+      <div class="filter-field"><label for="p-rf">Registered from</label><input type="date" id="p-rf" name="registered_from" value="{{ filter_values.registered_from }}"></div>
+      <div class="filter-field"><label for="p-rt">Registered to</label><input type="date" id="p-rt" name="registered_to" value="{{ filter_values.registered_to }}"></div>
+      <div class="filter-field"><label for="p-sf">Started from</label><input type="date" id="p-sf" name="started_from" value="{{ filter_values.started_from }}"></div>
+      <div class="filter-field"><label for="p-st">Started to</label><input type="date" id="p-st" name="started_to" value="{{ filter_values.started_to }}"></div>
+      <div class="filter-field"><label for="p-bmin">Budget from</label><input type="number" step="0.01" id="p-bmin" name="budget_min" value="{{ filter_values.budget_min }}" placeholder="0.00"></div>
+      <div class="filter-field"><label for="p-bmax">Budget to</label><input type="number" step="0.01" id="p-bmax" name="budget_max" value="{{ filter_values.budget_max }}" placeholder="0.00"></div>
+      <div class="filter-field"><label for="p-sort">Sort by</label><select id="p-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    </div>
+    </details>
+  </form>
     <p class="result-count">{{ result_count }} project{{ result_count|pluralize }}</p>
 
     <div class="card">
