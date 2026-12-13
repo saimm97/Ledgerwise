@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% load static %}
 {% block title %}{{ project.name }}{% endblock %}
 
@@ -85,13 +86,15 @@
   <div class="card">
     <div class="card-header">
       <div><h2 class="card-title">Team</h2><p class="card-subtitle">{{ assignments|length }} assigned</p></div>
+      {% include "partials/export_menu.html" %}
     </div>
     <div class="table-wrapper"><table class="table">
-      <thead><tr><th>Employee</th><th>Designation</th><th>Role in project</th><th class="text-right">Hours logged</th><th class="text-right">Approved</th></tr></thead>
+      <thead><tr><th>ID</th><th>Employee</th><th>Designation</th><th>Role in project</th><th class="text-right">Hours logged</th><th class="text-right">Approved</th></tr></thead>
       <tbody>
         {% for assignment, hours, approved in assignments %}
         <tr>
-          <td><span class="person"><span class="avatar">{{ assignment.employee.user.get_full_name|default:assignment.employee.user.email|slice:":1"|upper }}</span>
+          <td class="id-cell" title="{{ assignment.pk }}">{{ assignment.pk|short_id }}</td>
+        <td><span class="person"><span class="avatar">{{ assignment.employee.user.get_full_name|default:assignment.employee.user.email|slice:":1"|upper }}</span>
             <span>{{ assignment.employee.user.get_full_name|default:assignment.employee.user.email }}</span></span></td>
           <td>{{ assignment.employee.job_title|default:'-' }}</td>
           <td>{{ assignment.role_in_project }}</td>
@@ -99,7 +102,7 @@
           <td class="text-right">{{ approved|floatformat:2 }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-muted">No employees are assigned to this project yet.</td></tr>
+        <tr><td colspan="6"" class="text-muted">No employees are assigned to this project yet.</td></tr>
         {% endfor %}
       </tbody>
     </table></div>

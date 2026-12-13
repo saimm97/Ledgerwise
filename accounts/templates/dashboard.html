@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% load static %}
 
 {% block title %}Dashboard{% endblock %}
@@ -93,12 +94,14 @@
       <p class="card-title">Active Employees</p>
       <p class="card-subtitle">{{ active_employees_count }} employee{{ active_employees_count|pluralize }} currently active</p>
     </div>
+    {% include "partials/export_menu.html" with export_table="employees" %}
   </div>
   <div class="table-wrapper" style="border:none;border-radius:0 0 var(--radius) var(--radius);">
     <table>
       <thead>
         <tr>
-          <th>Name</th>
+          <th>ID</th>
+      <th>Name</th>
           <th>Job Title</th>
           <th>Role</th>
         </tr>
@@ -106,7 +109,8 @@
       <tbody>
         {% for emp in active_employees %}
         <tr data-href="{% url 'employee_detail' emp.id %}" tabindex="0">
-          <td>
+          <td class="id-cell" title="{{ emp.pk }}">{{ emp.pk|short_id }}</td>
+      <td>
             <div class="d-flex items-center gap-2">
               <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;">
                 {{ emp.user.first_name|first }}{{ emp.user.last_name|first }}
@@ -119,7 +123,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="3" class="text-center text-muted" style="padding:32px;">No active employees found.</td>
+          <td colspan="4" class="text-center text-muted" style="padding:32px;">No active employees found.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -134,19 +138,22 @@
       <p class="card-title">Active Projects</p>
       <p class="card-subtitle">{{ active_projects_count }} project{{ active_projects_count|pluralize }} in progress</p>
     </div>
+    {% include "partials/export_menu.html" with export_table="projects" %}
   </div>
   <div class="table-wrapper" style="border:none;border-radius:0 0 var(--radius) var(--radius);">
     <table>
       <thead>
         <tr>
-          <th>Project Name</th>
+          <th>ID</th>
+      <th>Project Name</th>
           <th>Project Manager</th>
         </tr>
       </thead>
       <tbody>
         {% for project in active_projects %}
         <tr data-href="{% url 'project_detail' project.id %}" tabindex="0">
-          <td style="font-weight:500;"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></td>
+          <td class="id-cell" title="{{ project.pk }}">{{ project.pk|short_id }}</td>
+      <td style="font-weight:500;"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></td>
           <td>
             {% with mgr=project.project_manager.user.get_full_name %}
             {% if mgr %}
@@ -164,7 +171,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="2" class="text-center text-muted" style="padding:32px;">No active projects found.</td>
+          <td colspan="3" class="text-center text-muted" style="padding:32px;">No active projects found.</td>
         </tr>
         {% endfor %}
       </tbody>

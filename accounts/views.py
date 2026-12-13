@@ -18,6 +18,7 @@ from django.views.generic import DetailView
 
 from accounts.forms import AvatarForm
 from accounts.models import User
+from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
 from Ledgerwise.security import client_ip
 from Ledgerwise.mixins import visible_projects
 
@@ -114,9 +115,18 @@ def dashboard_view(request):
         }
         return render(request, "dashboard.html", context)
 
-    active_employees = company.employees.filter(is_active=True)
+    active_employees = company.employees.filter(is_active=True).select_related("user", "role")
     my_projects = visible_projects(request.user)
     active_projects = my_projects.filter(status="active").select_related("project_manager__user")
+
+    fmt = requested_format(request)
+    if fmt:
+        who = lambda u: (u.get_full_name() or u.email) if u else ""  # noqa: E731
+        if request.GET.get("table") == "projects":
+            return export_response(fmt, title="Active projects", name="active-projects", params=request.GET, rows=active_projects, columns=[
+                id_col(), col("Project", "name"), col("Project manager", lambda p: who(p.project_manager.user if p.project_manager else None))])
+        return export_response(fmt, title="Active employees", name="active-employees", params=request.GET, rows=active_employees, columns=[
+            id_col(), col("Name", lambda e: who(e.user)), col("Designation", "job_title"), col("Role", "role.name")])
 
     context = {
         "company": company,
@@ -124,6 +134,7 @@ def dashboard_view(request):
         "active_employees_count": active_employees.count(),
         "active_projects": active_projects,
         "active_projects_count": active_projects.count(),
+        "export_formats": FORMATS,
     }
     from Ledgerwise import analytics
     period = analytics.resolve_period(request.GET)
