@@ -18,7 +18,8 @@
 <div class="card form-card">
   <div class="card-body">
 
-    <p><strong>Employee:</strong> {{ object.employee }}</p>
+    <p><strong>Employee:</strong> {{ object.employee.user.get_full_name|default:object.employee.user.email }}</p>
+    <p><strong>Designation:</strong> {{ object.employee.job_title|default:'-' }}</p>
     <p><strong>Project:</strong> {{ object.project }}</p>
     <p><strong>Category:</strong> {{ object.category }}</p>
     <p><strong>Description:</strong> {{ object.description }}</p>
