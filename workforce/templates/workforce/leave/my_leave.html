@@ -29,11 +29,11 @@
   <div class="card-header"><h2 class="card-title">My requests</h2></div>
   {% include "partials/filter_bar.html" with bar=filter_bar label="Leave filters" %}
   <div class="table-wrapper"><table class="table">
-    <thead><tr><th>ID</th>
+    <thead><tr><th>S.No</th>
       <th>Type</th><th>From</th><th>To</th><th class="text-right">Days</th><th>Status</th><th>Note</th><th></th></tr></thead>
     <tbody>
       {% for r in requests %}<tr>
-        <td class="id-cell" title="{{ r.pk }}">{{ r.pk|short_id }}</td>
+        <td class="id-cell">{% serial forloop %}</td>
       <td>{{ r.leave_type.name }}</td><td>{{ r.start_date|date:"d M Y" }}</td><td>{{ r.end_date|date:"d M Y" }}</td>
         <td class="text-right">{{ r.days }}</td><td>{{ r.get_status_display }}</td><td>{{ r.decision_note|default:r.reason }}</td>
         <td>{% if r.status == "pending" or r.status == "approved" %}

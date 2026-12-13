@@ -11,7 +11,7 @@ from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, TemplateView, UpdateView
 
-from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
+from Ledgerwise.exports import FORMATS, col, export_response, serial_col, requested_format
 
 from .adjustment_forms import AllowanceForm, RecoveryForm
 from .models import Allowance, EmployeeProfile, EmployeeRecovery
@@ -30,11 +30,11 @@ class AdjustmentsView(PayrollManagerMixin, TemplateView):
         if request.GET.get("table") == "recoveries":
             return export_response(fmt, title="Loans, advances and penalties", name="recoveries", params=request.GET,
                                    rows=context["recoveries"], columns=[
-                id_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Type", "get_kind_display"),
+                serial_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Type", "get_kind_display"),
                 col("Note", "description"), col("Total", "total_amount", "money"), col("Per run", "monthly_installment", "money"),
                 col("Balance", "balance", "money"), col("Active", "is_active", "bool"), col("Created", "created_at", "date")])
         return export_response(fmt, title="Allowances", name="allowances", params=request.GET, rows=context["allowances"], columns=[
-            id_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Allowance", "name"),
+            serial_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Allowance", "name"),
             col("Monthly amount", "amount", "money"), col("Taxable", "taxable", "bool"), col("Active", "is_active", "bool")])
 
     def get_context_data(self, **kwargs):
