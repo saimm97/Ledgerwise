@@ -1,0 +1,21 @@
+{% comment %}
+  Generic filter bar. Include with: bar (from Ledgerwise.filtering.filter_bar) and optional label.
+  {% include "partials/filter_bar.html" with bar=filter_bar label="Timesheet filters" %}
+{% endcomment %}
+{% if bar %}
+<form method="get" class="card filter-bar" aria-label="{{ label|default:'Filters' }}">
+  <div class="filter-main">
+    {% for f in bar.main %}{% include "partials/filter_field.html" %}{% endfor %}
+    <div class="filter-actions">
+      <a href="?" class="btn btn-secondary btn-sm">Clear{% if bar.active %} ({{ bar.active }}){% endif %}</a>
+      <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+    </div>
+  </div>
+  {% if bar.more %}
+  <details class="filter-more"{% if bar.more_open %} open{% endif %}>
+    <summary>More filters{% if bar.more_open %} <span class="filter-dot" aria-label="in use"></span>{% endif %}</summary>
+    <div class="filter-main">{% for f in bar.more %}{% include "partials/filter_field.html" %}{% endfor %}</div>
+  </details>
+  {% endif %}
+</form>
+{% endif %}

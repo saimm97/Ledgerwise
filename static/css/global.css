@@ -577,3 +577,6 @@ input[type=month], input[type=date] { color-scheme: inherit; }
 input[type=month]::-webkit-calendar-picker-indicator, input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .7; }
 input[type=month]::-webkit-calendar-picker-indicator:hover, input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 .filter-field input[type=month]::-webkit-datetime-edit { padding: 0; }
+
+/* A filter bar placed inside another card (for example "My requests") sits flush as a toolbar, not a second card. */
+.card .filter-bar { margin: 0; border: 0; border-bottom: 1px solid var(--border-light); border-radius: 0; box-shadow: none; }

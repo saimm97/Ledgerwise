@@ -77,3 +77,27 @@ def query_string(params, drop=("page",)):
 def active_count(params, ignore=("page", "sort")):
     """How many filters are set (for a 'Filters (3)' badge and a Clear button)."""
     return sum(1 for k in params if k not in ignore and params.get(k, "") != "")
+
+
+def filter_bar(params, fields):
+    """Describes a filter bar for ``templates/partials/filter_bar.html`` (used by the smaller list screens).
+
+    ``fields`` is a list of dicts: ``name``, ``label``, ``kind`` ("search", "select", "date", "number"),
+    and optionally ``options`` [(value, label)], ``empty`` (text of the "any" choice), ``placeholder``,
+    ``wide`` and ``advanced`` (put it in the collapsible "More filters" strip). The typed value and the
+    selected option are filled in here so the template stays simple."""
+    main, more = [], []
+    for spec in fields:
+        field = dict(spec)
+        value = (params.get(field["name"], "") or "").strip()
+        field["value"] = value
+        field["id"] = f"f-{field['name']}"
+        if field["kind"] == "select":
+            field["options"] = [(str(v), label, str(v) == value) for v, label in field.get("options", [])]
+        (more if field.get("advanced") else main).append(field)
+    return {
+        "main": main,
+        "more": more,
+        "more_open": any(f["value"] for f in more),
+        "active": active_count(params),
+    }

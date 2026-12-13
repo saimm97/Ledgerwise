@@ -91,6 +91,7 @@ class ExpenseFilterMixin:
             sorts=[(k, v[0]) for k, v in EXPENSE_SORTS.items()],
             categories=ExpenseCategory.objects.filter(company_id=company_id),
             show_project_filter=self.with_project,
+            show_status=getattr(self, "show_status", True),
             can_filter_employee=user.has_perm(FINANCE_MANAGER_PERM),
             currencies=sorted({c for c in self.base_queryset().values_list("currency", flat=True) if c}),
             page_total=sum((e.amount for e in context["expenses"]), 0),
@@ -181,12 +182,14 @@ class ExpenseListView(ExpenseFilterMixin, SecureViewMixin, ListView):
         return _visible_expenses(self.request.user, queryset).select_related("employee__user", "project", "category")
 
 
-class ExpenseApprovalListView(SecureViewMixin, ListView):
+class ExpenseApprovalListView(ExpenseFilterMixin, SecureViewMixin, ListView):
     model = Expense
     template_name = "finance/expense_approval_list.html"
     context_object_name = "expenses"
+    with_project = True
+    show_status = False         # every row here is waiting for a decision
 
-    def get_queryset(self):
+    def base_queryset(self):
         return _approvable_expenses(self.request.user, with_project=True)
 
 
@@ -286,14 +289,16 @@ class CompanyExpenseListView(ExpenseFilterMixin, SecureViewMixin, ListView):
         return _visible_expenses(self.request.user, queryset).select_related("employee__user", "category")
 
 
-class CompanyExpenseApprovalListView(SecureViewMixin, ListView):
+class CompanyExpenseApprovalListView(ExpenseFilterMixin, SecureViewMixin, ListView):
     model = Expense
     template_name = "finance/company_expense_approval_list.html"
     context_object_name = "expenses"
     required_perm = FINANCE_MANAGER_PERM
+    with_project = False
+    show_status = False
 
-    def get_queryset(self):
-        return _approvable_expenses(self.request.user, with_project=False).order_by("-expense_date")
+    def base_queryset(self):
+        return _approvable_expenses(self.request.user, with_project=False)
 
 
 class CompanyExpenseApprovalUpdateView(ExpenseReviewMixin, UpdateView):
@@ -306,17 +311,18 @@ class CompanyExpenseApprovalUpdateView(ExpenseReviewMixin, UpdateView):
         _create_expense_invoice(expense, "COMP", self.request.user, label="Company Expense", client=None, project=None)
 
 
-class CompanyExpenseAccountantListView(SecureViewMixin, ListView):
+class CompanyExpenseAccountantListView(ExpenseFilterMixin, SecureViewMixin, ListView):
     model = Expense
     template_name = "finance/company_expense_accountant_list.html"
     context_object_name = "expenses"
     required_perm = FINANCE_MANAGER_PERM
+    with_project = True
+    show_status = False         # only approved expenses are listed
 
-    def get_queryset(self):
+    def base_queryset(self):
         return (
             Expense.objects.filter(company=self.request.user.company_id, status=ExpenseStatus.APPROVED)
             .select_related("employee__user", "category", "project", "invoice")
-            .order_by("-expense_date")
         )
 
 

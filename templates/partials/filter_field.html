@@ -1,0 +1,5 @@
+<div class="filter-field{% if f.wide %} filter-wide{% endif %}"><label for="{{ f.id }}">{{ f.label }}</label>
+{% if f.kind == "select" %}<select id="{{ f.id }}" name="{{ f.name }}"><option value="">{{ f.empty|default:"Any" }}</option>{% for value, text, selected in f.options %}<option value="{{ value }}"{% if selected %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+{% elif f.kind == "date" %}<input type="date" id="{{ f.id }}" name="{{ f.name }}" value="{{ f.value }}">
+{% elif f.kind == "number" %}<input type="number" step="0.01" id="{{ f.id }}" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder|default:'0.00' }}">
+{% else %}<input type="search" id="{{ f.id }}" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}">{% endif %}</div>

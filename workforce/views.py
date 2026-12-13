@@ -22,13 +22,35 @@ from Ledgerwise.mixins import (
     SecureViewMixin,
     user_manages_project,
 )
-from workforce.models import EmployeeProfile, LeaveRequest, LeaveStatus, PayrollItem, PayrollRun, Timesheet
+from operations.models import Project
+from workforce.models import EmployeeProfile, LeaveRequest, LeaveStatus, PayrollItem, PayrollRun, PayrollRunStatus, Timesheet
 from workforce import leave as leave_rules
 from workforce.services import generate_payroll
 
+from Ledgerwise.filtering import filter_bar
+
+from .filters import filter_leave, filter_payroll_runs, filter_timesheets
 from .forms import LeaveRequestForm, TimesheetForm
 
 logger = logging.getLogger(__name__)
+
+
+def _warn(request, filters):
+    for problem in filters.errors:
+        messages.warning(request, problem)
+
+
+def _options(queryset, label=str):
+    return [(obj.pk, label(obj)) for obj in queryset]
+
+
+def _person(profile):
+    return profile.user.get_full_name() or profile.user.email
+
+
+TIMESHEET_STATUS = [("submitted", "Submitted"), ("approved", "Approved")]
+PAID_STATUS = [("unpaid", "Unpaid"), ("paid", "Paid")]
+TIMESHEET_SORTS = [("newest", "Newest first"), ("oldest", "Oldest first"), ("hours", "Most hours")]
 
 
 class MyTimesheetListView(LoginRequiredMixin, ListView):
@@ -37,11 +59,23 @@ class MyTimesheetListView(LoginRequiredMixin, ListView):
     context_object_name = "timesheets"
 
     def get_queryset(self):
-        return (
-            Timesheet.objects.filter(employee__user=self.request.user)
-            .select_related("project")
-            .order_by("-date")
-        )
+        base = Timesheet.objects.filter(employee__user=self.request.user).select_related("project")
+        queryset, filters = filter_timesheets(base, self.request.GET)
+        _warn(self.request, filters)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        projects = Project.objects.filter(timesheets__employee__user=self.request.user).distinct().order_by("name")
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "project", "label": "Project", "kind": "select", "empty": "All projects", "options": _options(projects, lambda p: p.name)},
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": TIMESHEET_STATUS},
+            {"name": "paid", "label": "Payment", "kind": "select", "empty": "Any", "options": PAID_STATUS},
+            {"name": "date_from", "label": "Date from", "kind": "date", "advanced": True},
+            {"name": "date_to", "label": "Date to", "kind": "date", "advanced": True},
+            {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": TIMESHEET_SORTS[1:], "advanced": True},
+        ])
+        return context
 
 
 class TimesheetCreateView(SecureViewMixin, CreateView):
@@ -114,14 +148,30 @@ class ProjectTimesheetListView(SecureViewMixin, ListView):
     context_object_name = "timesheets"
 
     def get_queryset(self):
-        return (
-            Timesheet.objects.filter(
-                project__company=self.request.user.company_id,
-                project__project_manager__user=self.request.user,
-            )
-            .select_related("employee__user", "project")
-            .order_by("-date")
-        )
+        base = Timesheet.objects.filter(
+            project__company=self.request.user.company_id,
+            project__project_manager__user=self.request.user,
+        ).select_related("employee__user", "project")
+        queryset, filters = filter_timesheets(base, self.request.GET, with_employee=True)
+        _warn(self.request, filters)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        projects = Project.objects.filter(company=user.company_id, project_manager__user=user).order_by("name")
+        people = (EmployeeProfile.objects.filter(timesheets__project__in=projects).distinct()
+                  .select_related("user").order_by("user__first_name", "user__email"))
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "project", "label": "Project", "kind": "select", "empty": "All projects", "options": _options(projects, lambda p: p.name)},
+            {"name": "employee", "label": "Employee", "kind": "select", "empty": "Anyone", "options": _options(people, _person)},
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": TIMESHEET_STATUS},
+            {"name": "paid", "label": "Payment", "kind": "select", "empty": "Any", "options": PAID_STATUS},
+            {"name": "date_from", "label": "Date from", "kind": "date", "advanced": True},
+            {"name": "date_to", "label": "Date to", "kind": "date", "advanced": True},
+            {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": TIMESHEET_SORTS[1:], "advanced": True},
+        ])
+        return context
 
 
 class TimesheetApproveView(SecureViewMixin, View):
@@ -311,10 +361,23 @@ class PayrollRunListView(PayrollManagerMixin, ListView):
 
     def get_queryset(self):
         from django.db.models import Count, Sum
-        return (PayrollRun.objects.filter(company=self.request.user.company_id)
+        base = (PayrollRun.objects.filter(company=self.request.user.company_id)
                 .select_related("created_by")
                 .annotate(people=Count("items"), gross=Sum("items__gross_pay"),
                           deducted=Sum("items__deductions"), net=Sum("items__net_pay")))
+        queryset, filters = filter_payroll_runs(base, self.request.GET)
+        _warn(self.request, filters)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": PayrollRunStatus.choices},
+            {"name": "date_from", "label": "Period from", "kind": "date"},
+            {"name": "date_to", "label": "Period to", "kind": "date"},
+            {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [("oldest", "Oldest first")]},
+        ])
+        return context
 
 
 class MyLeaveView(SecureViewMixin, ListView):
@@ -324,11 +387,21 @@ class MyLeaveView(SecureViewMixin, ListView):
     require_profile = True
 
     def get_queryset(self):
-        return LeaveRequest.objects.filter(employee=self.profile).select_related("leave_type")
+        base = LeaveRequest.objects.filter(employee=self.profile).select_related("leave_type")
+        queryset, filters = filter_leave(base, self.request.GET)
+        _warn(self.request, filters)
+        return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         leave_rules.ensure_default_leave_types(self.company)
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": LeaveStatus.choices},
+            {"name": "type", "label": "Leave type", "kind": "select", "empty": "All types",
+             "options": _options(self.company.leave_types.filter(is_active=True), lambda t: t.name)},
+            {"name": "date_from", "label": "From", "kind": "date"},
+            {"name": "date_to", "label": "To", "kind": "date"},
+        ])
         year = timezone.localdate().year
         context["year"] = year
         context["balances"] = [
@@ -379,7 +452,20 @@ class LeaveApprovalListView(SecureViewMixin, ListView):
         pending = (LeaveRequest.objects.filter(employee__company=self.request.user.company_id,
                                                status=LeaveStatus.PENDING)
                    .select_related("employee__user", "leave_type").order_by("start_date"))
+        pending, filters = filter_leave(pending, self.request.GET, with_employee=True)
+        _warn(self.request, filters)
         return [r for r in pending if leave_rules.can_decide(self.request.user, r)]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "q", "label": "Search", "kind": "search", "placeholder": "Employee name, email or reason", "wide": True},
+            {"name": "type", "label": "Leave type", "kind": "select", "empty": "All types",
+             "options": _options(self.request.user.company.leave_types.filter(is_active=True), lambda t: t.name)},
+            {"name": "date_from", "label": "From", "kind": "date"},
+            {"name": "date_to", "label": "To", "kind": "date"},
+        ])
+        return context
 
 
 class LeaveDecideView(SecureViewMixin, View):

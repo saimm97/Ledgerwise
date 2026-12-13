@@ -6,11 +6,14 @@
 {% block content %}
 <div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Timesheets for Projects You Manage</h1></div></div></div>
 
+
+{% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 <table class="table-auto w-full border border-gray-300">
     <thead>
         <tr class="bg-gray-200">
             <th class="px-4 py-2">Date</th>
             <th class="px-4 py-2">Employee</th>
+            <th class="px-4 py-2">Designation</th>
             <th class="px-4 py-2">Project</th>
             <th class="px-4 py-2">Hours Worked</th>
             <th class="px-4 py-2">Status</th>
@@ -21,7 +24,8 @@
         {% for timesheet in timesheets %}
         <tr class="border-t">
             <td class="px-4 py-2">{{ timesheet.date }}</td>
-            <td class="px-4 py-2">{{ timesheet.employee.user.get_full_name }}</td>
+            <td class="px-4 py-2">{{ timesheet.employee.user.get_full_name|default:timesheet.employee.user.email }}</td>
+            <td class="px-4 py-2">{{ timesheet.employee.job_title|default:'-' }}</td>
             <td class="px-4 py-2">{{ timesheet.project.name }}</td>
             <td class="px-4 py-2">{{ timesheet.hours_worked }}</td>
             <td class="px-4 py-2">{{ timesheet.status }}</td>
@@ -40,7 +44,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="6" class="px-4 py-2 text-center text-gray-500">
+            <td colspan="7" class="px-4 py-2 text-center text-gray-500">
                 No timesheets found.
             </td>
         </tr>

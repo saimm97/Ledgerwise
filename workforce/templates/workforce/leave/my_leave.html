@@ -26,6 +26,7 @@
 
 <div class="card">
   <div class="card-header"><h2 class="card-title">My requests</h2></div>
+  {% include "partials/filter_bar.html" with bar=filter_bar label="Leave filters" %}
   <div class="table-wrapper"><table class="table">
     <thead><tr><th>Type</th><th>From</th><th>To</th><th class="text-right">Days</th><th>Status</th><th>Note</th><th></th></tr></thead>
     <tbody>

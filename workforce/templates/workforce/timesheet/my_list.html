@@ -8,6 +8,9 @@
     + Add Timesheet
 </a>
 
+
+{% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
+<p class="result-count">{{ timesheets|length }} timesheet{{ timesheets|length|pluralize }}</p>
 <table class="table">
   <thead>
     <tr>
@@ -34,6 +37,8 @@
         {% endif %}
       </td>
     </tr>
+    {% empty %}
+    <tr><td colspan="5" class="text-muted">No timesheets match.</td></tr>
     {% endfor %}
   </tbody>
 </table>
