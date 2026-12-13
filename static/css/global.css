@@ -580,3 +580,9 @@ input[type=month]::-webkit-calendar-picker-indicator:hover, input[type=date]::-w
 
 /* A filter bar placed inside another card (for example "My requests") sits flush as a toolbar, not a second card. */
 .card .filter-bar { margin: 0; border: 0; border-bottom: 1px solid var(--border-light); border-radius: 0; box-shadow: none; }
+
+/* Invoice table: one line per row, project and client share a cell, actions never stack. */
+.invoice-table th, .invoice-table td { padding: 10px 12px; vertical-align: middle; }
+.invoice-table .cell-main { display: block; font-weight: 600; }
+.invoice-table .cell-sub { display: block; font-size: 12px; color: var(--text-muted, #64748b); }
+.invoice-table .row-actions { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; }

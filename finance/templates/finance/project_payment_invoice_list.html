@@ -43,37 +43,35 @@
 {% endif %}
 <p class="result-count">{{ result_count }} invoice{{ result_count|pluralize }}</p>
 
-<div class="card"><table class="table">
+<div class="card"><div class="table-wrapper"><table class="table invoice-table">
   <thead>
     <tr>
-      <th>Invoice No</th><th>Project</th><th>Client</th><th>Issued</th><th>Due</th><th>Currency</th>
-      <th>Amount</th><th>Amount Paid</th><th>Balance Due</th><th>Status</th><th>Actions</th>
+      <th>Invoice</th><th>Project / client</th><th>Issued</th><th>Due</th>
+      <th class="text-right">Amount</th><th class="text-right">Paid</th><th class="text-right">Balance</th><th>Status</th><th>Actions</th>
     </tr>
   </thead>
   <tbody>
     {% for invoice in invoices %}
     <tr>
-      <td>{{ invoice.invoice_no }}</td>
-      <td>{{ invoice.project.name }}</td>
-      <td>{{ invoice.project.client.name|default:"-" }}</td>
+      <td class="nowrap">{{ invoice.invoice_no }}</td>
+      <td><span class="cell-main">{{ invoice.project.name }}</span><span class="cell-sub">{{ invoice.project.client.name|default:"-" }}</span></td>
       <td class="nowrap">{{ invoice.issue_date|date:"d M Y" }}</td>
       <td class="nowrap">{{ invoice.due_date|date:"d M Y" }}</td>
-      <td>{{ invoice.currency }}</td>
-      <td>{{ invoice.total_amount }}</td>
-      <td>{{ invoice.paid }}</td>
-      <td>{{ invoice.balance }}</td>
+      <td class="nowrap text-right">{{ invoice.currency }} {{ invoice.total_amount|floatformat:2 }}</td>
+      <td class="nowrap text-right">{{ invoice.paid|floatformat:2 }}</td>
+      <td class="nowrap text-right">{{ invoice.balance|floatformat:2 }}</td>
       <td><span class="badge badge-status" data-status="{{ invoice.state }}">{{ invoice.state|title }}</span></td>
       <td><div class="row-actions">
-        <a href="{% url 'project-invoice-payments' invoice.id %}" class="btn btn-sm btn-info">View Payments</a>
-        <a href="{% url 'project-payment-add' invoice.id %}" class="btn btn-sm btn-success">Add Payment</a>
+        <a href="{% url 'project-invoice-payments' invoice.id %}" class="btn btn-sm btn-info">Payments</a>
+        <a href="{% url 'project-payment-add' invoice.id %}" class="btn btn-sm btn-success">Add payment</a>
         {% if perms.finance.change_projectpaymentinvoice %}<a href="{% url 'project-payment-invoice-edit' invoice.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
         {% if perms.finance.delete_projectpaymentinvoice %}<a href="{% url 'project-payment-invoice-delete' invoice.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
       </div></td>
     </tr>
     {% empty %}
-    <tr><td colspan="11">No invoices match.</td></tr>
+    <tr><td colspan="9">No invoices match.</td></tr>
     {% endfor %}
   </tbody>
-</table></div>
+</table></div></div>
 {% include "partials/pagination.html" %}
 {% endblock %}
