@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% load static %}
 {% block title %}{{ employee.user.get_full_name|default:employee.user.email }}{% endblock %}
 
@@ -48,13 +49,15 @@
   <div class="card">
     <div class="card-header"><h2 class="card-title">Projects</h2></div>
     <div class="table-wrapper"><table class="table">
-      <thead><tr><th>Project</th><th>Role in project</th><th>Status</th></tr></thead>
+      <thead><tr><th>ID</th>
+      <th>Project</th><th>Role in project</th><th>Status</th></tr></thead>
       <tbody>
       {% for a in assignments %}
         <tr{% if a.project_id in visible_project_ids %} data-href="{% url 'project_detail' a.project_id %}" tabindex="0"{% endif %}>
-          <td>{{ a.project.name }}</td><td>{{ a.role_in_project }}</td><td>{{ a.project.status|title }}</td>
+          <td class="id-cell" title="{{ a.pk }}">{{ a.pk|short_id }}</td>
+      <td>{{ a.project.name }}</td><td>{{ a.role_in_project }}</td><td>{{ a.project.status|title }}</td>
         </tr>
-      {% empty %}<tr><td colspan="3" class="text-muted">Not assigned to any project.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="4" class="text-muted">Not assigned to any project.</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </div>
@@ -89,9 +92,11 @@
 <div class="card mb-4">
   <div class="card-header"><h2 class="card-title">Recent timesheets</h2></div>
   <div class="table-wrapper"><table class="table">
-    <thead><tr><th>Date</th><th>Project</th><th class="text-right">Hours</th><th>Status</th></tr></thead>
-    <tbody>{% for t in recent_timesheets %}<tr><td>{{ t.date|date:"d M Y" }}</td><td>{{ t.project.name }}</td><td class="text-right">{{ t.hours_worked }}</td><td>{{ t.get_status_display }}</td><td><div class="row-actions">{% if perms.workforce.change_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_edit' t.pk %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}{% if perms.workforce.delete_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_delete' t.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}</div></td></tr>
-    {% empty %}<tr><td colspan="5" class="text-muted">No timesheets yet.</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>ID</th>
+      <th>Date</th><th>Project</th><th class="text-right">Hours</th><th>Status</th></tr></thead>
+    <tbody>{% for t in recent_timesheets %}<tr><td class="id-cell" title="{{ t.pk }}">{{ t.pk|short_id }}</td>
+      <td>{{ t.date|date:"d M Y" }}</td><td>{{ t.project.name }}</td><td class="text-right">{{ t.hours_worked }}</td><td>{{ t.get_status_display }}</td><td><div class="row-actions">{% if perms.workforce.change_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_edit' t.pk %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}{% if perms.workforce.delete_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_delete' t.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}</div></td></tr>
+    {% empty %}<tr><td colspan="6" class="text-muted">No timesheets yet.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endif %}

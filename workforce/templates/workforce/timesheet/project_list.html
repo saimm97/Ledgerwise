@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% load static %}
 
 {% block title %}Project Timesheets{% endblock %}
@@ -11,7 +12,8 @@
 <table class="table-auto w-full border border-gray-300">
     <thead>
         <tr class="bg-gray-200">
-            <th class="px-4 py-2">Date</th>
+            <th>ID</th>
+      <th class="px-4 py-2">Date</th>
             <th class="px-4 py-2">Employee</th>
             <th class="px-4 py-2">Designation</th>
             <th class="px-4 py-2">Project</th>
@@ -23,7 +25,8 @@
     <tbody>
         {% for timesheet in timesheets %}
         <tr class="border-t">
-            <td class="px-4 py-2">{{ timesheet.date }}</td>
+            <td class="id-cell" title="{{ timesheet.pk }}">{{ timesheet.pk|short_id }}</td>
+      <td class="px-4 py-2">{{ timesheet.date }}</td>
             <td class="px-4 py-2">{{ timesheet.employee.user.get_full_name|default:timesheet.employee.user.email }}</td>
             <td class="px-4 py-2">{{ timesheet.employee.job_title|default:'-' }}</td>
             <td class="px-4 py-2">{{ timesheet.project.name }}</td>
@@ -44,7 +47,7 @@
         </tr>
         {% empty %}
         <tr>
-            <td colspan="7" class="px-4 py-2 text-center text-gray-500">
+            <td colspan="8" class="px-4 py-2 text-center text-gray-500">
                 No timesheets found.
             </td>
         </tr>

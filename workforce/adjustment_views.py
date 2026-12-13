@@ -11,6 +11,8 @@ from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, TemplateView, UpdateView
 
+from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
+
 from .adjustment_forms import AllowanceForm, RecoveryForm
 from .models import Allowance, EmployeeProfile, EmployeeRecovery
 from .views import PayrollManagerMixin
@@ -19,8 +21,25 @@ from .views import PayrollManagerMixin
 class AdjustmentsView(PayrollManagerMixin, TemplateView):
     template_name = "payroll/adjustments.html"
 
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if not fmt:
+            return super().get(request, *args, **kwargs)
+        context = self.get_context_data()
+        who = lambda r: r.employee.user.get_full_name() or r.employee.user.email  # noqa: E731
+        if request.GET.get("table") == "recoveries":
+            return export_response(fmt, title="Loans, advances and penalties", name="recoveries", params=request.GET,
+                                   rows=context["recoveries"], columns=[
+                id_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Type", "get_kind_display"),
+                col("Note", "description"), col("Total", "total_amount", "money"), col("Per run", "monthly_installment", "money"),
+                col("Balance", "balance", "money"), col("Active", "is_active", "bool"), col("Created", "created_at", "date")])
+        return export_response(fmt, title="Allowances", name="allowances", params=request.GET, rows=context["allowances"], columns=[
+            id_col(), col("Employee", who), col("Designation", "employee.job_title"), col("Allowance", "name"),
+            col("Monthly amount", "amount", "money"), col("Taxable", "taxable", "bool"), col("Active", "is_active", "bool")])
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["export_formats"] = FORMATS
         company = self.company
         employees = EmployeeProfile.objects.filter(company=company).select_related("user").order_by(
             "user__first_name", "user__last_name")

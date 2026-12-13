@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block title %}My Payroll{% endblock %}
 
 {% block page_header %}
@@ -24,6 +25,7 @@
 <table class="table">
   <thead>
     <tr>
+      <th>ID</th>
       <th>Payslip</th>
       <th>Period</th>
       <th class="text-right">Hours</th>
@@ -36,7 +38,8 @@
   <tbody>
     {% for item in payroll_items %}
       <tr>
-        <td>{{ item.slip_no|default:"-" }}</td>
+        <td class="id-cell" title="{{ item.pk }}">{{ item.pk|short_id }}</td>
+      <td>{{ item.slip_no|default:"-" }}</td>
         <td>{{ item.payroll_run.period_start|date:"d M Y" }} to {{ item.payroll_run.period_end|date:"d M Y" }}</td>
         <td class="text-right">{{ item.hours_worked|floatformat:2 }}</td>
         <td class="text-right">{{ item.gross_pay }}</td>
@@ -48,7 +51,7 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="text-center text-muted" style="padding:32px;">No payslips yet. They appear here after payroll is run for a period you worked in.</td></tr>
+      <tr><td colspan="8" class="text-center text-muted" style="padding:32px;">No payslips yet. They appear here after payroll is run for a period you worked in.</td></tr>
     {% endfor %}
   </tbody>
 </table>
