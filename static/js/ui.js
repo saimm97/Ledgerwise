@@ -67,6 +67,10 @@
 
   document.addEventListener('change', function (e) {
     var el = e.target;
+    /* Choosing a ready-made period clears the typed month / year / dates, which would otherwise win over it. */
+    if (el.hasAttribute && el.hasAttribute('data-clear-fields') && el.form) {
+      el.form.querySelectorAll(el.dataset.clearFields).forEach(function (f) { f.value = ''; });
+    }
     if (el.hasAttribute && el.hasAttribute('data-submit-on-change') && el.form) el.form.submit();
     else if (el.hasAttribute && el.hasAttribute('data-goto-on-change') && el.value) window.location.href = el.value;
   });

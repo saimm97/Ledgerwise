@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block page_header %}
+<div class="page-header"><div class="page-header-row">
+  <div><h1 class="page-title">{{ heading }}</h1><p class="page-subtitle">{{ subtitle }}</p></div>
+</div></div>
+{% endblock %}
+{% block content %}
+<div style="max-width:640px;">
+  <div class="card"><div class="card-body">
+    {% if blocked %}
+      <div class="alert alert-error">{{ blocked }}</div>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">Go back</a>
+    {% else %}
+      <p><strong>This cannot be undone.</strong> Are you sure you want to delete <strong>{{ subtitle }}</strong>?</p>
+      {% if impact %}
+      <p class="text-muted">These will be deleted with it:</p>
+      <ul>{% for line in impact %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, delete</button>
+        <a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>
+      </form>
+    {% endif %}
+  </div></div>
+</div>
+{% endblock %}

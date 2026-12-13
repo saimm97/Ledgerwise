@@ -21,10 +21,13 @@ from django.views.generic.base import RedirectView
 from django.conf import settings 
 from django.conf.urls.static import static
 from accounts.views import landing_view
+from Ledgerwise import health
 from django.conf.urls import handler404, handler500, handler403, handler400
 
 
 urlpatterns = [
+    path('health/', health.live, name='health'),
+    path('health/ready/', health.ready, name='health_ready'),
     path(settings.ADMIN_URL, admin.site.urls),
     # path('favicon.ico', RedirectView.as_view(url=settings.STATIC_URL + 'favicon.ico')),
     path('favicon.ico', RedirectView.as_view(url=settings.STATIC_URL + 'favicon.ico')),

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block page_header %}
+<div class="page-header"><div class="page-header-row">
+  <div><h1 class="page-title">{{ heading }}</h1>{% if subtitle %}<p class="page-subtitle">{{ subtitle }}</p>{% endif %}</div>
+  {% if cancel_url %}<a href="{{ cancel_url }}" class="btn btn-ghost">Back</a>{% endif %}
+</div></div>
+{% endblock %}
+{% block content %}
+<div style="max-width:720px;">
+  <div class="card"><div class="card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-error">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+      <div class="form-group" style="margin-bottom:14px;">
+        {{ field.label_tag }}{{ field }}
+        {% if field.help_text %}<p class="text-muted text-small">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}<p class="text-small" style="color:var(--danger);">{{ error }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      {% if cancel_url %}<a href="{{ cancel_url }}" class="btn btn-secondary">Cancel</a>{% endif %}
+    </form>
+  </div></div>
+</div>
+{% endblock %}

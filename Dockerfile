@@ -51,6 +51,10 @@ RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/wait-for-it.sh
 
 EXPOSE 8000
 
+# Healthy when /health/ answers. The Host header must be one Django allows, so use the first ALLOWED_HOSTS entry.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD python -c "import os,urllib.request as u; h=(os.environ.get('ALLOWED_HOSTS') or 'localhost').split(',')[0].strip(); u.urlopen(u.Request('http://127.0.0.1:8000/health/', headers={'Host': h}), timeout=4)" || exit 1
+
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 CMD ["gunicorn", "Ledgerwise.wsgi:application", "--bind", "0.0.0.0:8000"]
