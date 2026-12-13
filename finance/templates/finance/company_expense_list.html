@@ -19,10 +19,10 @@
     <tbody>
         {% for expense in expenses %}
         <tr>
-            <td>{{ expense.expense_date }}</td>
+            <td class="nowrap">{{ expense.expense_date|date:"d M Y" }}</td>
             <td>{{ expense.category.name }}</td>
             <td>{{ expense.description }}</td>
-            <td>{{ expense.amount }} {{ expense.currency }}</td>
+            <td class="nowrap">{{ expense.amount }} {{ expense.currency }}</td>
             <td><span class="badge badge-status" data-status="{{ expense.status|lower }}">{{ expense.status|title }}</span></td>
             <td>{{ expense.employee.user.email }}</td>
             <td><div class="row-actions">

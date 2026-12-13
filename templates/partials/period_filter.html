@@ -3,18 +3,17 @@
   Month, year and the From/To dates win over the ready-made period, in that order (From/To first).
   Choosing a ready-made period clears the typed ones (see ui.js, data-clear-fields).
 {% endcomment %}
-<form method="get" class="card filter-bar mb-4" aria-label="Date filter">
-  <div class="filter-grid">
-    <div class="filter-field"><label for="f-preset">Period</label>
-      <select name="preset" id="f-preset" data-submit-on-change data-clear-fields="[data-period-field]">
-        {% for key, name in period_presets %}<option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
-        {% if period.key == "month" or period.key == "year" or period.key == "custom" %}<option value="" selected>Custom: {{ period.label }}</option>{% endif %}
-      </select></div>
-    <div class="filter-field"><label for="f-month">Specific month</label><input type="month" name="month" id="f-month" data-period-field value="{{ period_form.month }}"></div>
-    <div class="filter-field"><label for="f-year">Specific year</label><input type="number" name="year" id="f-year" data-period-field min="1990" max="2100" placeholder="{% now 'Y' %}" value="{{ period_form.year }}"></div>
-    <div class="filter-field"><label for="f-from">From</label><input type="date" name="date_from" id="f-from" data-period-field value="{{ period_form.date_from }}"></div>
-    <div class="filter-field"><label for="f-to">To</label><input type="date" name="date_to" id="f-to" data-period-field value="{{ period_form.date_to }}"></div>
-    <div class="filter-actions"><button type="submit" class="btn btn-primary btn-sm">Apply</button><a href="?" class="btn btn-secondary btn-sm">Reset</a></div>
-  </div>
-  <p class="text-muted text-small" style="margin-top:8px;">Showing: <strong>{{ period.label }}</strong>{% if registered %} &middot; registered {{ registered|date:"d M Y" }}{% endif %}</p>
-</form>
+<form method="get" class="card filter-bar" aria-label="Date filter">
+    <div class="filter-main">
+      <div class="filter-field"><label for="f-preset">Period</label><select name="preset" id="f-preset" data-submit-on-change data-clear-fields="[data-period-field]">{% for key, name in period_presets %}<option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ name }}</option>{% endfor %}{% if period.key == "month" or period.key == "year" or period.key == "custom" %}<option value="" selected>Custom: {{ period.label }}</option>{% endif %}</select></div>
+      <div class="filter-field"><label for="f-month">Month</label><input type="month" name="month" id="f-month" data-period-field value="{{ period_form.month }}"></div>
+      <div class="filter-field filter-sm"><label for="f-year">Year</label><input type="number" name="year" id="f-year" data-period-field min="1990" max="2100" placeholder="{% now 'Y' %}" value="{{ period_form.year }}"></div>
+      <div class="filter-field"><label for="f-from">From</label><input type="date" name="date_from" id="f-from" data-period-field value="{{ period_form.date_from }}"></div>
+      <div class="filter-field"><label for="f-to">To</label><input type="date" name="date_to" id="f-to" data-period-field value="{{ period_form.date_to }}"></div>
+      <div class="filter-actions">
+        <span class="filter-note">{% if registered %}Registered {{ registered|date:"d M Y" }}{% endif %}</span>
+        <a href="?" class="btn btn-secondary btn-sm">Reset</a>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      </div>
+    </div>
+  </form>
