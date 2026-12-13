@@ -45,6 +45,14 @@ class ProjectWithClientForm(forms.ModelForm):
         self.user = kwargs.pop('user', None)  # pass logged-in user
         super().__init__(*args, **kwargs)
 
+        # Editing: show the client's current details
+        if self.instance.pk and self.instance.client_id:
+            client = self.instance.client
+            self.fields['client_name'].initial = client.name
+            self.fields['client_email'].initial = client.email
+            self.fields['client_phone'].initial = client.phone
+            self.fields['client_address'].initial = client.address
+
         # Limit project manager choices to employees of the user's company
         if self.user and self.user.company_id:
             self.fields['project_manager'].queryset = EmployeeProfile.objects.filter(company_id=self.user.company_id)

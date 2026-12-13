@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.utils import timezone
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.shortcuts import get_object_or_404, redirect
@@ -36,9 +37,20 @@ class CompanyProjectListView(SecureViewMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        from Ledgerwise.filtering import active_count, query_string
+        from workforce.models import EmployeeProfile
+        from .filters import SORTS, STATUSES, filter_projects
+        filtered, filters = filter_projects(visible_projects(user), self.request.GET)
         projects = list(
-            visible_projects(user).select_related("project_manager__user", "client")
+            filtered.select_related("project_manager__user", "client")
             .prefetch_related("employee_assignments__employee")
+        )
+        for problem in filters.errors:
+            messages.warning(self.request, problem)
+        context.update(
+            filter_values=self.request.GET, filters_active=active_count(self.request.GET), statuses=STATUSES,
+            sorts=[(k, v[1]) for k, v in SORTS.items()], result_count=len(projects), query_string=query_string(self.request.GET),
+            managers=EmployeeProfile.objects.filter(company=self.company, managed_projects__isnull=False).distinct().select_related("user"),
         )
         context["projects"] = projects
         # Projects whose invoices and payments this user may open (drives the "Monthly view" link).
@@ -63,8 +75,22 @@ class ProjectDetailView(SecureViewMixin, DetailView):
         project = self.object
         user = self.request.user
 
+        from Ledgerwise import analytics
+        registered = timezone.localtime(project.created_at).date()
+        period = analytics.resolve_period(self.request.GET, earliest=registered, default="all")
+        for problem in period.errors:
+            messages.warning(self.request, problem)
+        context["period"] = period
+        context["period_form"] = analytics.filter_values(period, self.request.GET)
+        context["period_presets"] = [("all", "Since registered")] + list(analytics.PRESETS)
+        context["registered"] = registered
+
         total_approved_expenses = (
             Expense.objects.filter(project=project, status="approved").aggregate(total=Sum("amount"))["total"] or 0
+        )
+        context["period_expenses"] = (
+            Expense.objects.filter(project=project, status="approved", expense_date__gte=period.start,
+                                   expense_date__lte=period.end).aggregate(total=Sum("amount"))["total"] or 0
         )
         context["total_approved_expenses"] = total_approved_expenses
         if project.budget:
@@ -77,7 +103,8 @@ class ProjectDetailView(SecureViewMixin, DetailView):
         # Hours logged on this project by each assigned person (one query)
         logged = {
             row["employee_id"]: row
-            for row in Timesheet.objects.filter(project=project).values("employee_id").annotate(
+            for row in Timesheet.objects.filter(project=project, date__gte=period.start, date__lte=period.end)
+            .values("employee_id").annotate(
                 total=Sum("hours_worked"), approved=Sum("hours_worked", filter=Q(status="approved"))
             )
         }
@@ -90,10 +117,10 @@ class ProjectDetailView(SecureViewMixin, DetailView):
         context["can_manage"] = user_manages_project(user, project)
         context["can_see_finances"] = user_sees_project_finances(user, project)
         from Ledgerwise import analytics
-        context["hours_chart"] = analytics.hours_by_month(Timesheet.objects.filter(project=project))
+        context["hours_chart"] = analytics.hours_by_month(Timesheet.objects.filter(project=project), period=period)
         if context["can_see_finances"]:
-            context["spend_chart"] = analytics.project_spend(project)
-            context["category_chart"] = analytics.expense_by_category(Expense.objects.filter(project=project))
+            context["spend_chart"] = analytics.project_spend(project, period=period)
+            context["category_chart"] = analytics.expense_by_category(Expense.objects.filter(project=project), period=period)
         h = context["hours_chart"]
         specs = [{"id": "chart-proj-hours", "type": "bar", "labels": h["labels"], "unit": "h",
                   "datasets": [{"label": "Hours", "data": h["hours"], "color": "--chart-3"}]}]
@@ -107,6 +134,8 @@ class ProjectDetailView(SecureViewMixin, DetailView):
             ]
         context["chart_specs"] = specs
         context["can_assign"] = user_can_assign(user, project)
+        context["can_edit"] = user.has_perm("operations.change_project")
+        context["can_delete"] = user.has_perm("operations.delete_project")
         if context["can_assign"]:
             context.setdefault("employee_project_form", EmployeeProjectForm(company=project.company))
         return context
@@ -295,8 +324,32 @@ class ProjectTimelineView(SecureViewMixin, DetailView):
                 "total": sum(per_month, ZERO)})
         people.sort(key=lambda p: -p["total"])
 
+        # ---- optional date filter: show only the months that touch the chosen period ----
+        from Ledgerwise import analytics
+        import calendar
+        registered = timezone.localtime(project.created_at).date()
+        period = analytics.resolve_period(self.request.GET, earliest=registered, default="all")
+        for problem in period.errors:
+            messages.warning(self.request, problem)
+        if not period.is_default:
+            keep = [i for i, m in enumerate(months)
+                    if m <= period.end and m.replace(day=calendar.monthrange(m.year, m.month)[1]) >= period.start]
+            outstanding_at_end = rows[keep[-1]]["outstanding"] if keep else ZERO
+            rows = [rows[i] for i in keep]
+            for person in people:
+                person["per_month"] = [person["per_month"][i] for i in keep]
+                person["total"] = sum(person["per_month"], ZERO)
+            months = [months[i] for i in keep]
+            tot = {"hours": sum((r["hours"] for r in rows), ZERO), "approved": sum((r["approved"] for r in rows), ZERO),
+                   "invoiced": sum((r["invoiced"] for r in rows), ZERO), "received": sum((r["received"] for r in rows), ZERO),
+                   "spent": sum((r["spent"] for r in rows), ZERO), "invoices": sum(r["invoices"] for r in rows)}
+            people.sort(key=lambda p: -p["total"])
+        else:
+            outstanding_at_end = tot["invoiced"] - tot["received"]
         context.update(
-            rows=rows, people=people, totals=tot, outstanding=tot["invoiced"] - tot["received"],
+            period=period, period_form=analytics.filter_values(period, self.request.GET),
+            period_presets=[("all", "Whole history")] + list(analytics.PRESETS), registered=registered,
+            rows=rows, people=people, totals=tot, outstanding=outstanding_at_end,
             per_hour=(tot["invoiced"] / tot["hours"]).quantize(Decimal("0.01")) if tot["hours"] else None,
             months=months, started=months[0] if months else None,
             chart={"labels": [m.strftime("%b %Y") for m in months],
@@ -305,3 +358,79 @@ class ProjectTimelineView(SecureViewMixin, DetailView):
                        "received": [float(r["received"]) for r in rows]},
         )
         return context
+
+
+
+# --------------------------------------------------------------------------- edit and delete (administrators)
+
+from django.urls import reverse
+from Ledgerwise.crud import CompanyDeleteView, CompanyUpdateView, plural
+
+
+class ProjectUpdateView(CompanyUpdateView):
+    """Edit a project and its client details together (needs ``operations.change_project``)."""
+    model = Project
+    form_class = ProjectWithClientForm
+    template_name = "operations/project_form.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["company"] = self.company
+        context["is_edit"] = True
+        return context
+
+    def get_cancel_url(self):
+        return reverse("project_detail", args=[self.object.pk]) if getattr(self, "object", None) else reverse("dashboard")
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            project = form.save(commit=False)
+            client = project.client or Client(company=self.company)
+            client.name = form.cleaned_data["client_name"]
+            client.email = form.cleaned_data["client_email"]
+            client.phone = form.cleaned_data["client_phone"]
+            client.address = form.cleaned_data["client_address"]
+            client.save()
+            project.client = client
+            project.save()
+        messages.success(self.request, "Project updated.")
+        return redirect("project_detail", pk=project.pk)
+
+
+class ProjectDeleteView(CompanyDeleteView):
+    """Delete a project that has no money history. Anything with expenses, payments or paid hours is locked."""
+    model = Project
+    heading = "Delete project"
+
+    def get_cancel_url(self):
+        return reverse("project_detail", args=[self.object.pk]) if getattr(self, "object", None) else reverse("dashboard")
+
+    def get_success_url(self):
+        return reverse("company_projects", args=[self.request.user.company_id])
+
+    def blocked_reason(self, project):
+        from finance.models import Payment
+        from workforce.models import Timesheet
+        if project.expenses.exists():
+            return ("This project has expenses, so deleting it would erase financial history. "
+                    "Set its status to Completed instead, or delete the expenses first.")
+        if Payment.objects.filter(invoice__project=project).exists():
+            return "Payments were recorded against this project's invoices, so it cannot be deleted. Set it to Completed instead."
+        if Timesheet.objects.filter(project=project, payed_status="paid").exists():
+            return "Hours on this project have already been paid in payroll, so it cannot be deleted. Set it to Completed instead."
+        return None
+
+    def impact(self, project):
+        from workforce.models import Timesheet
+        lines = []
+        for count, word in ((project.employee_assignments.count(), "team assignment"),
+                            (Timesheet.objects.filter(project=project).count(), "timesheet"),
+                            (project.payment_invoices.count(), "client invoice")):
+            if count:
+                lines.append(plural(count, word))
+        return lines
