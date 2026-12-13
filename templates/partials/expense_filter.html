@@ -1,0 +1,37 @@
+{# Filter bar for the project and company expense lists. Needs the context the finance ExpenseFilterMixin builds. #}
+<form method="get" class="card filter-bar mt-3 mb-4" aria-label="Expense filters">
+  <div class="filter-grid">
+    <div class="filter-field filter-wide"><label for="e-q">Search</label>
+      <input type="search" id="e-q" name="q" value="{{ filter_values.q }}" placeholder="Description, category, person{% if show_project_filter %}, project{% endif %}"></div>
+    <div class="filter-field"><label for="e-status">Status</label>
+      <select id="e-status" name="status"><option value="">Any</option>
+        {% for key, label in statuses %}<option value="{{ key }}"{% if filter_values.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label for="e-cat">Category</label>
+      <select id="e-cat" name="category"><option value="">Any</option>
+        {% for c in categories %}<option value="{{ c.pk }}"{% if filter_values.category == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    {% if show_project_filter %}
+    <div class="filter-field"><label for="e-project">Project</label>
+      <select id="e-project" name="project"><option value="">Any</option>
+        {% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if can_filter_employee %}
+    <div class="filter-field"><label for="e-emp">Submitted by</label>
+      <select id="e-emp" name="employee"><option value="">Anyone</option>
+        {% for e in employees %}<option value="{{ e.pk }}"{% if filter_values.employee == e.pk|stringformat:"s" %} selected{% endif %}>{{ e.user.get_full_name|default:e.user.email }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if currencies|length > 1 %}
+    <div class="filter-field"><label for="e-cur">Currency</label>
+      <select id="e-cur" name="currency"><option value="">Any</option>
+        {% for code in currencies %}<option value="{{ code }}"{% if filter_values.currency == code %} selected{% endif %}>{{ code }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="filter-field"><label for="e-df">Date from</label><input type="date" id="e-df" name="date_from" value="{{ filter_values.date_from }}"></div>
+    <div class="filter-field"><label for="e-dt">Date to</label><input type="date" id="e-dt" name="date_to" value="{{ filter_values.date_to }}"></div>
+    <div class="filter-field"><label for="e-amin">Amount min</label><input type="number" step="0.01" id="e-amin" name="amount_min" value="{{ filter_values.amount_min }}"></div>
+    <div class="filter-field"><label for="e-amax">Amount max</label><input type="number" step="0.01" id="e-amax" name="amount_max" value="{{ filter_values.amount_max }}"></div>
+    <div class="filter-field"><label for="e-sort">Sort by</label>
+      <select id="e-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="filter-actions"><button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a></div>
+  </div>
+</form>
+<p class="result-count">{{ result_count }} expense{{ result_count|pluralize }}</p>

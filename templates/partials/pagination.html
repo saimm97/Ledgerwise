@@ -21,7 +21,7 @@
 
     {# Previous #}
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}"
+      <a href="?page={{ page_obj.previous_page_number }}{{ query_string }}"
          class="page-btn" aria-label="Previous page">&#8592;</a>
     {% else %}
       <span class="page-btn disabled" aria-disabled="true">&#8592;</span>
@@ -33,7 +33,7 @@
         <span class="page-btn active" aria-current="page">{{ i }}</span>
 
       {% elif i == 1 or i == page_obj.paginator.num_pages %}
-        <a href="?page={{ i }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}"
+        <a href="?page={{ i }}{{ query_string }}"
            class="page-btn">{{ i }}</a>
 
       {% elif i == page_obj.number|add:"-2" or i == page_obj.number|add:"2" %}
@@ -41,14 +41,14 @@
         <span class="page-btn disabled" style="border:none;cursor:default;">…</span>
 
       {% elif i >= page_obj.number|add:"-1" and i <= page_obj.number|add:"1" %}
-        <a href="?page={{ i }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}"
+        <a href="?page={{ i }}{{ query_string }}"
            class="page-btn">{{ i }}</a>
       {% endif %}
     {% endfor %}
 
     {# Next #}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}"
+      <a href="?page={{ page_obj.next_page_number }}{{ query_string }}"
          class="page-btn" aria-label="Next page">&#8594;</a>
     {% else %}
       <span class="page-btn disabled" aria-disabled="true">&#8594;</span>

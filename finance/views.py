@@ -36,7 +36,18 @@ from .models import (
     PaymentStatus,
     ProjectPaymentInvoice,
 )
+from .currencies import CURRENCY_CHOICES
+from .filters import (
+    EXPENSE_SORTS,
+    INVOICE_SORTS,
+    currency_totals,
+    filter_expenses,
+    filter_invoices,
+)
+from .models import ExpenseCategory
 from .tasks import send_invoice_email, send_payment_invoice_email
+from Ledgerwise.filtering import active_count, query_string
+from workforce.models import EmployeeProfile
 
 # --------------------------------------------------------------------------- helpers
 
@@ -49,6 +60,46 @@ def _visible_expenses(user, queryset):
     if profile is None:
         return queryset.none()
     return queryset.filter(Q(employee=profile) | Q(project__project_manager=profile))
+
+
+class ExpenseFilterMixin:
+    """Filter bar for the two expense lists. Subclasses say whether the project filter applies."""
+    with_project = True
+    paginate_by = 25
+
+    def base_queryset(self):
+        raise NotImplementedError
+
+    def get_queryset(self):
+        queryset, self.filters = filter_expenses(self.base_queryset(), self.request.GET, with_project=self.with_project)
+        for problem in self.filters.errors:
+            messages.warning(self.request, problem)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        company_id = self.request.user.company_id
+        user = self.request.user
+        context.update(
+            filter_values={k: self.request.GET.get(k, "") for k in (
+                "q", "status", "category", "employee", "project", "currency", "date_from", "date_to",
+                "amount_min", "amount_max", "sort")} | {"sort": self.request.GET.get("sort") or "newest"},
+            filters_active=active_count(self.request.GET),
+            query_string=query_string(self.request.GET),
+            result_count=context["paginator"].count if context.get("paginator") else len(context["expenses"]),
+            statuses=ExpenseStatus.choices,
+            sorts=[(k, v[0]) for k, v in EXPENSE_SORTS.items()],
+            categories=ExpenseCategory.objects.filter(company_id=company_id),
+            show_project_filter=self.with_project,
+            can_filter_employee=user.has_perm(FINANCE_MANAGER_PERM),
+            currencies=sorted({c for c in self.base_queryset().values_list("currency", flat=True) if c}),
+            page_total=sum((e.amount for e in context["expenses"]), 0),
+        )
+        if self.with_project:
+            context["projects"] = Project.objects.filter(company_id=company_id).order_by("name")
+        if context["can_filter_employee"]:
+            context["employees"] = EmployeeProfile.objects.filter(company_id=company_id).select_related("user").order_by("user__first_name", "user__email")
+        return context
 
 
 def _approvable_expenses(user, *, with_project):
@@ -119,14 +170,15 @@ class ExpenseCreateView(SecureViewMixin, CreateView):
         return HttpResponseRedirect(self.get_success_url())
 
 
-class ExpenseListView(SecureViewMixin, ListView):
+class ExpenseListView(ExpenseFilterMixin, SecureViewMixin, ListView):
     model = Expense
     template_name = "finance/expense_list.html"
     context_object_name = "expenses"
+    with_project = True
 
-    def get_queryset(self):
+    def base_queryset(self):
         queryset = Expense.objects.filter(company=self.request.user.company_id, project__isnull=False)
-        return _visible_expenses(self.request.user, queryset).select_related("employee", "project", "category")
+        return _visible_expenses(self.request.user, queryset).select_related("employee__user", "project", "category")
 
 
 class ExpenseApprovalListView(SecureViewMixin, ListView):
@@ -223,14 +275,15 @@ class CompanyExpenseCreateView(SecureViewMixin, CreateView):
         return HttpResponseRedirect(self.get_success_url())
 
 
-class CompanyExpenseListView(SecureViewMixin, ListView):
+class CompanyExpenseListView(ExpenseFilterMixin, SecureViewMixin, ListView):
     model = Expense
     template_name = "finance/company_expense_list.html"
     context_object_name = "expenses"
+    with_project = False
 
-    def get_queryset(self):
+    def base_queryset(self):
         queryset = Expense.objects.filter(company=self.request.user.company_id, project__isnull=True)
-        return _visible_expenses(self.request.user, queryset).select_related("employee", "category").order_by("-expense_date")
+        return _visible_expenses(self.request.user, queryset).select_related("employee__user", "category")
 
 
 class CompanyExpenseApprovalListView(SecureViewMixin, ListView):
@@ -388,12 +441,38 @@ class ProjectPaymentInvoiceListView(SecureViewMixin, ListView):
     context_object_name = "invoices"
     required_perm = FINANCE_MANAGER_PERM
 
+    paginate_by = 25
+
     def get_queryset(self):
-        return (
+        base = (
             ProjectPaymentInvoice.objects.filter(company=self.request.user.company_id)
-            .select_related("project")
-            .prefetch_related("payments")
+            .select_related("project__client")
         )
+        queryset, self.filters = filter_invoices(base, self.request.GET)
+        self.filtered = queryset
+        for problem in self.filters.errors:
+            messages.warning(self.request, problem)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        company_id = self.request.user.company_id
+        from operations.models import Client
+        keys = ("q", "project", "client", "status", "currency", "issued_from", "issued_to", "due_from", "due_to",
+                "amount_min", "amount_max", "outstanding", "sort")
+        context.update(
+            filter_values={k: self.request.GET.get(k, "") for k in keys} | {"sort": self.request.GET.get("sort") or "newest"},
+            filters_active=active_count(self.request.GET),
+            query_string=query_string(self.request.GET),
+            result_count=context["paginator"].count,
+            projects=Project.objects.filter(company_id=company_id).order_by("name"),
+            clients=Client.objects.filter(company_id=company_id).order_by("name"),
+            statuses=InvoiceStatus.choices,
+            sorts=[(k, v[0]) for k, v in INVOICE_SORTS.items()],
+            currency_choices=CURRENCY_CHOICES,
+            totals=currency_totals(self.filtered),
+        )
+        return context
 
 
 class ProjectPaymentInvoiceCreateView(SecureViewMixin, CreateView):
@@ -456,3 +535,126 @@ def project_invoice_payments(request, invoice_id):
     invoice = get_object_or_404(ProjectPaymentInvoice, id=invoice_id, company=request.user.company_id)
     payments = invoice.payments.all().order_by("-paid_at")
     return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments})
+
+
+# --------------------------------------------------------------------------- edit and delete (administrators)
+# Permissions come from the Role: ``change_*`` / ``delete_*`` on the model. See Ledgerwise/crud.py for the rules.
+
+from Ledgerwise.crud import CompanyDeleteView, CompanyUpdateView, plural  # noqa: E402
+
+
+class ExpenseUpdateView(CompanyUpdateView):
+    model = Expense
+    heading = "Edit expense"
+
+    def get_form_class(self):
+        return ExpenseForm if self.object.project_id else CompanyExpenseForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.object.employee.user      # the form limits projects and categories to the submitter's
+        return kwargs
+
+    def get_cancel_url(self):
+        obj = getattr(self, "object", None)
+        return reverse_lazy("expense-list" if obj and obj.project_id else "company-expense-list")
+
+    def locked_reason(self, expense):
+        if hasattr(expense, "invoice"):
+            return ("This expense was approved and an invoice was issued for it, so it is locked. "
+                    "Raise a new expense to correct it.")
+        return None
+
+
+class ExpenseDeleteView(CompanyDeleteView):
+    model = Expense
+    heading = "Delete expense"
+
+    def get_cancel_url(self):
+        obj = getattr(self, "object", None)
+        return reverse_lazy("expense-list" if obj and obj.project_id else "company-expense-list")
+
+    def blocked_reason(self, expense):
+        if hasattr(expense, "invoice"):
+            return ("This expense has an invoice, so deleting it would erase a financial record. "
+                    "Raise a new expense to correct it.")
+        return None
+
+
+class ProjectPaymentInvoiceUpdateView(CompanyUpdateView):
+    """Fix a client invoice. Once payments exist only the due date and description may change,
+    because the amount and currency are what those payments were measured against."""
+    model = ProjectPaymentInvoice
+    form_class = ProjectPaymentInvoiceForm
+    heading = "Edit client invoice"
+    cancel_url_name = "project-payment-invoice-list"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        if self.object.payments.exists():
+            for name in list(form.fields):
+                if name not in ("due_date", "description"):
+                    form.fields[name].disabled = True
+        return form
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        self.object.update_payment_status()
+        return response
+
+
+class ProjectPaymentInvoiceDeleteView(CompanyDeleteView):
+    model = ProjectPaymentInvoice
+    heading = "Delete client invoice"
+    cancel_url_name = "project-payment-invoice-list"
+
+    def blocked_reason(self, invoice):
+        if invoice.payments.exists():
+            return "Payments were recorded against this invoice. Delete those payments first if they were entered by mistake."
+        return None
+
+
+class PaymentUpdateView(CompanyUpdateView):
+    model = Payment
+    heading = "Edit payment"
+
+    def get_form(self, form_class=None):
+        return PaymentForm(**self.get_form_kwargs())
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["invoice"] = self.object.invoice
+        return kwargs
+
+    def get_cancel_url(self):
+        obj = getattr(self, "object", None)
+        return reverse_lazy("project-invoice-payments", args=[obj.invoice_id]) if obj and obj.invoice_id else reverse_lazy("project-payment-invoice-list")
+
+    def post(self, request, *args, **kwargs):
+        # Lock the invoice first, so an edit and a new payment cannot both squeeze under the total.
+        with transaction.atomic():
+            payment = get_object_or_404(Payment, pk=kwargs["pk"], company=request.user.company_id)
+            if payment.invoice_id:
+                ProjectPaymentInvoice.objects.select_for_update().get(pk=payment.invoice_id)
+            return super().post(request, *args, **kwargs)
+
+
+class PaymentDeleteView(CompanyDeleteView):
+    model = Payment
+    heading = "Delete payment"
+
+    def get_cancel_url(self):
+        obj = getattr(self, "object", None)
+        return reverse_lazy("project-invoice-payments", args=[obj.invoice_id]) if obj and obj.invoice_id else reverse_lazy("project-payment-invoice-list")
+
+    def before_delete(self, payment):
+        self._invoice = payment.invoice
+
+    def after_delete(self, payment):
+        if self._invoice:
+            self._invoice.update_payment_status()
