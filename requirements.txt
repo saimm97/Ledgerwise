@@ -17,7 +17,7 @@ pillow==13.0.0
 prompt_toolkit==3.0.52
 psycopg==3.3.2
 psycopg-binary==3.3.2
-pycparser==3.0
+pycparser==3.12
 pydyf==0.12.1
 pyphen==0.17.2
 python-dateutil==2.9.0.post0
