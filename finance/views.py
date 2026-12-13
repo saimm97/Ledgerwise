@@ -51,7 +51,7 @@ from .filters import (
 )
 from .models import ExpenseCategory
 from .tasks import send_invoice_email, send_payment_invoice_email
-from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, id_col, requested_format
+from Ledgerwise.exports import FORMATS, ExportMixin, col, export_response, serial_col, requested_format
 from Ledgerwise.filtering import active_count, filter_bar, query_string
 from workforce.models import EmployeeProfile
 
@@ -81,7 +81,7 @@ class ExpenseFilterMixin(ExportMixin):
 
     def get_export_columns(self):
         columns = [
-            id_col(), col("Date", "expense_date", "date"),
+            serial_col(), col("Date", "expense_date", "date"),
             col("Employee", lambda e: _person(e.employee.user)), col("Designation", "employee.job_title"),
         ]
         if self.with_project:
@@ -455,7 +455,7 @@ def company_invoices_view(request, company_id):
     fmt = requested_format(request)
     if fmt:
         return export_response(fmt, title="Invoices", name="invoices", params=request.GET, rows=invoices, columns=[
-            id_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "client.name"),
+            serial_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "client.name"),
             col("Issued", "issue_date", "date"), col("Due", "due_date", "date"), col("Subtotal", "subtotal", "money"),
             col("Tax", "tax_amount", "money"), col("Discount", "discount_amount", "money"), col("Total", "total_amount", "money"),
             col("Status", "get_status_display")])
@@ -497,7 +497,7 @@ class ProjectPaymentInvoiceListView(ExportMixin, SecureViewMixin, ListView):
     export_title = "Client billing"
     export_name = "client-billing"
     export_columns = [
-        id_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "project.client.name"),
+        serial_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "project.client.name"),
         col("Issued", "issue_date", "date"), col("Due", "due_date", "date"), col("Currency", "currency"),
         col("Amount", "total_amount", "money"), col("Paid", "paid", "money"), col("Balance due", "balance", "money"),
         col("Status", "state"), col("Sent to client", "invoice_sent", "bool"), col("Description", "description"),
@@ -602,7 +602,7 @@ def project_invoice_payments(request, invoice_id):
     if fmt:
         return export_response(fmt, title=f"Payments for invoice {invoice.invoice_no}", name=f"payments-{invoice.invoice_no}", params=request.GET,
                                rows=payments.select_related("received_by"), columns=[
-            id_col(), col("Paid on", "paid_at", "date"), col("Amount", "amount", "money"), col("Currency", "currency"),
+            serial_col(), col("Paid on", "paid_at", "date"), col("Amount", "amount", "money"), col("Currency", "currency"),
             col("Status", "get_status_display"), col("Method", "get_payment_method_display"), col("Reference", "transaction_ref"),
             col("Received by", lambda p: _person(p.received_by))])
     bar = filter_bar(request.GET, [

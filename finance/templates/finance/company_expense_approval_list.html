@@ -8,7 +8,7 @@
 <table class="table">
   <thead>
     <tr>
-      <th>ID</th>
+      <th>S.No</th>
       <th>Description</th>
       <th>Amount</th>
       <th>Employee</th>
@@ -21,7 +21,7 @@
   <tbody>
     {% for expense in expenses %}
     <tr>
-      <td class="id-cell" title="{{ expense.pk }}">{{ expense.pk|short_id }}</td>
+      <td class="id-cell">{% serial forloop %}</td>
       <td>{{ expense.description }}</td>
       <td>{{ expense.amount }}</td>
       <td>{{ expense.employee.user.get_full_name|default:expense.employee.user.email }}</td>

@@ -14,7 +14,7 @@
     <table class="table">
         <thead>
             <tr>
-                <th>ID</th>
+                <th>S.No</th>
       <th>Invoice No</th>
                 <th>Project</th>
                 <th>Client</th>
@@ -27,7 +27,7 @@
         <tbody>
             {% for invoice in invoices %}
             <tr>
-                <td class="id-cell" title="{{ invoice.pk }}">{{ invoice.pk|short_id }}</td>
+                <td class="id-cell">{% serial forloop %}</td>
       <td>{{ invoice.invoice_no }}</td>
                 <td>{{ invoice.project.name|default:"-" }}</td>
                 <td>{{ invoice.client.name }}</td>

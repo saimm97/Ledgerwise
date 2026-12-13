@@ -48,7 +48,7 @@
 <div class="card"><div class="table-wrapper"><table class="table invoice-table">
   <thead>
     <tr>
-      <th>ID</th>
+      <th>S.No</th>
       <th>Invoice</th><th>Project / client</th><th>Issued</th><th>Due</th>
       <th class="text-right">Amount</th><th class="text-right">Paid</th><th class="text-right">Balance</th><th>Status</th><th>Actions</th>
     </tr>
@@ -56,7 +56,7 @@
   <tbody>
     {% for invoice in invoices %}
     <tr>
-      <td class="id-cell" title="{{ invoice.pk }}">{{ invoice.pk|short_id }}</td>
+      <td class="id-cell">{% serial forloop %}</td>
       <td class="nowrap">{{ invoice.invoice_no }}</td>
       <td><span class="cell-main">{{ invoice.project.name }}</span><span class="cell-sub">{{ invoice.project.client.name|default:"-" }}</span></td>
       <td class="nowrap">{{ invoice.issue_date|date:"d M Y" }}</td>
