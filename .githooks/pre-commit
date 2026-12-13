@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuse a commit that would take the branch past 17 changed files. Enable with: git config core.hooksPath .githooks
+exec python3 scripts/check_pr_size.py --staged

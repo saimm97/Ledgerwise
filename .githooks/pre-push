@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuse to push a branch that differs from origin/main by more than 17 files.
+exec python3 scripts/check_pr_size.py --base origin/main

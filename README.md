@@ -246,6 +246,28 @@ The interface is dark by default. Use the sun/moon button in the top bar (or on 
 - **Project monthly view:** open any project and click "Monthly hours & invoices". It shows, month by month since the project started, the hours each person logged, what was invoiced, what was received, what is still owed and the approved expenses.
 - **Payslips:** every payroll run keeps a snapshot of each person's pay (type, rate, hours, working days), so old payslips never change when pay rates are edited later. Open "My payroll" for your own payslips, or "Payroll history" (payroll managers) for every run and each person's full history. Each payslip can be downloaded as a PDF.
 
+## Pull request size rule (17 files)
+
+A pull request may change **at most 17 files**. Split bigger work into several branches and commits. This is enforced three ways:
+
+- `git config core.hooksPath .githooks` (once per clone) turns on the **pre-commit** and **pre-push** hooks. They print an error listing the files and refuse the commit or push when the branch would pass 17 files.
+- CI runs `python scripts/check_pr_size.py --base origin/<base branch>` on every pull request and fails when it is over.
+- Run `python scripts/check_pr_size.py --base origin/main` any time to see where you stand.
+
+## Health checks
+
+- `GET /health/`: liveness. Answers `{"status": "ok"}` without touching the database.
+- `GET /health/ready/`: readiness. Checks the database and the cache; answers 503 with `fail` for the part that is down.
+
+Neither needs a sign-in, they are exempt from the HTTPS redirect, and the Docker image runs `/health/` as its `HEALTHCHECK`.
+
+## Dates, currencies and filters
+
+- Dashboard and project pages have a **date filter**: a ready-made period, one month, one year, or a From/To range. Projects default to "Whole history" since they were registered.
+- **Client billing** invoices carry a currency (150+ ISO currencies, defaulting to the company currency); totals are shown per currency and never added across currencies.
+- Client billing, project expenses, company expenses and projects have filter bars (search, status, dates, amounts, sort). Bad input is ignored with a warning.
+- Users whose Role grants `change_*` / `delete_*` get Edit and Delete buttons. Records that money depends on (invoiced expenses, invoices with payments, paid hours, employees with payslips) are locked and say why.
+
 ## Troubleshooting
 
 - **`ModuleNotFoundError` or "settings not configured" when running `manage.py`:** you skipped step 6. Export `DJANGO_SETTINGS_MODULE=Ledgerwise.settings.local` first.
