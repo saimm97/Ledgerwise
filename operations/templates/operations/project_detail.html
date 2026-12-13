@@ -21,6 +21,8 @@
     <div class="btn-group">
       <a href="{% url 'company_projects' project.company_id %}" class="btn btn-sm">All projects</a>
       {% if can_see_finances %}<a href="{% url 'project_timeline' project.id %}" class="btn btn-sm">Monthly hours &amp; invoices</a>{% endif %}
+      {% if can_edit %}<a href="{% url 'project_edit' project.id %}" class="btn btn-sm">Edit</a>{% endif %}
+      {% if can_delete %}<a href="{% url 'project_delete' project.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
     </div>
   </div>
   <div class="detail-meta">
@@ -29,6 +31,8 @@
     <span>{{ project.start_date|date:"d M Y" }} to {% if project.end_date %}{{ project.end_date|date:"d M Y" }}{% else %}open ended{% endif %}</span>
   </div>
 </section>
+
+{% include "partials/period_filter.html" %}
 
 <div class="grid grid-4 mb-4">
   <div class="stat-card">
@@ -63,17 +67,18 @@
     <div class="stat-info">
       <p class="stat-label">Hours logged</p>
       <p class="stat-value">{{ total_hours|floatformat:0 }}</p>
-      <p class="text-muted text-small">all time</p>
+      <p class="text-muted text-small">{{ period.label }}</p>
+      {% if can_see_finances %}<p class="text-muted text-small">{{ period_expenses|floatformat:0 }} {{ cur }} approved expenses</p>{% endif %}
     </div>
   </div>
 </div>
 
 <div class="grid grid-chart mb-4">
   {% if can_see_finances %}
-  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend against budget</p><p class="card-subtitle">Cumulative approved expenses, last 6 months</p></div></div><div class="chart-box"><canvas id="chart-proj-spend"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend against budget</p><p class="card-subtitle">Cumulative approved expenses, {{ period.label|lower }}</p></div></div><div class="chart-box"><canvas id="chart-proj-spend"></canvas></div></div>
   <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p></div></div><div class="chart-box"><canvas id="chart-proj-cats"></canvas></div></div>
   {% endif %}
-  <div class="card chart-card" {% if not can_see_finances %}style="grid-column:1/-1"{% endif %}><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">Last 6 months</p></div></div><div class="chart-box"><canvas id="chart-proj-hours"></canvas></div></div>
+  <div class="card chart-card" {% if not can_see_finances %}style="grid-column:1/-1"{% endif %}><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">{{ period.label }}</p></div></div><div class="chart-box"><canvas id="chart-proj-hours"></canvas></div></div>
 </div>
 
 <div class="detail-grid">

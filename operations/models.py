@@ -75,6 +75,8 @@ class Project(models.Model):
         choices=[(s.value, s.value) for s in ProjectStatus],
         default=ProjectStatus.PLANNED.value,
     )
+    # The day the project was registered in Ledgerwise. History filters count from here.
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         permissions = [
