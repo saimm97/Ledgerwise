@@ -1,6 +1,7 @@
 import logging
 
 from django.contrib import messages
+from django.utils import timezone
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
@@ -124,11 +125,17 @@ def dashboard_view(request):
         "active_projects": active_projects,
         "active_projects_count": active_projects.count(),
     }
-    context.update(_dashboard_charts(request.user, company, my_projects))
+    from Ledgerwise import analytics
+    period = analytics.resolve_period(request.GET)
+    for problem in period.errors:
+        messages.warning(request, problem)
+    context.update(_dashboard_charts(request.user, company, my_projects, period))
+    context.update(period=period, period_presets=analytics.PRESETS, period_form=analytics.filter_values(period, request.GET),
+                   this_year=timezone.localdate().year)
     return render(request, "dashboard.html", context)
 
 
-def _dashboard_charts(user, company, my_projects):
+def _dashboard_charts(user, company, my_projects, period):
     """Numbers for the dashboard charts. Money charts are only built for people who may see finances."""
     from Ledgerwise import analytics
     from Ledgerwise.mixins import FINANCE_MANAGER_PERM
@@ -136,19 +143,23 @@ def _dashboard_charts(user, company, my_projects):
     from workforce.models import Timesheet
 
     sees_money = user.has_perm(FINANCE_MANAGER_PERM)
-    data = {"sees_money": sees_money, "hours": analytics.hours_by_month(Timesheet.objects.filter(project__in=my_projects))}
+    data = {"sees_money": sees_money,
+            "hours": analytics.hours_by_month(Timesheet.objects.filter(project__in=my_projects), period=period)}
     by_status = {}
     for status, count in my_projects.values_list("status").annotate(n=Count("id")).order_by():
         by_status[status] = count
     data["project_status"] = {"labels": [k.title() for k in by_status], "values": list(by_status.values())}
-    kpis = {"hours_month": data["hours"]["hours"][-1]}
+    # By default the cards show this month; once a period is chosen they total that whole period.
+    pick = (lambda series: series[-1]) if period.is_default else sum
+    kpis = {"hours_month": pick(data["hours"]["hours"]),
+            "label": "this month" if period.is_default else period.label}
     if sees_money:
-        data["cashflow"] = analytics.company_cashflow(company)
-        data["categories"] = analytics.expense_by_category(Expense.objects.filter(company=company))
-        data["budget"] = analytics.budget_usage(company.projects.all())
-        kpis["revenue_month"] = data["cashflow"]["revenue"][-1]
-        kpis["expenses_month"] = data["cashflow"]["expenses"][-1]
-        kpis["net_month"] = data["cashflow"]["net"][-1]
+        data["cashflow"] = analytics.company_cashflow(company, period=period)
+        data["categories"] = analytics.expense_by_category(Expense.objects.filter(company=company), period=period)
+        data["budget"] = analytics.budget_usage(company.projects.all(), period=period)
+        kpis["revenue_month"] = pick(data["cashflow"]["revenue"])
+        kpis["expenses_month"] = pick(data["cashflow"]["expenses"])
+        kpis["net_month"] = pick(data["cashflow"]["net"])
     specs = [
         {"id": "chart-hours", "type": "bar", "labels": data["hours"]["labels"], "unit": "h",
          "datasets": [{"label": "Hours", "data": data["hours"]["hours"], "color": "--chart-3"}]},

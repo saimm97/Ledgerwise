@@ -36,23 +36,25 @@
   </div>
 </section>
 
+{% if company %}{% include "partials/period_filter.html" %}{% endif %}
+
 {% if charts.sees_money %}
 <div class="grid grid-4 mb-4">
-  <div class="kpi"><p class="kpi-label">Revenue this month</p><p class="kpi-value">{{ kpis.revenue_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Confirmed payments</p></div>
-  <div class="kpi accent-amber"><p class="kpi-label">Expenses this month</p><p class="kpi-value">{{ kpis.expenses_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Approved only</p></div>
-  <div class="kpi accent-blue"><p class="kpi-label">Net this month</p><p class="kpi-value">{{ kpis.net_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Revenue minus expenses</p></div>
-  <div class="kpi accent-teal"><p class="kpi-label">Hours logged this month</p><p class="kpi-value">{{ kpis.hours_month|floatformat:0 }}<small>h</small></p><p class="kpi-sub">All projects</p></div>
+  <div class="kpi"><p class="kpi-label">Revenue {{ kpis.label }}</p><p class="kpi-value">{{ kpis.revenue_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Confirmed payments</p></div>
+  <div class="kpi accent-amber"><p class="kpi-label">Expenses {{ kpis.label }}</p><p class="kpi-value">{{ kpis.expenses_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Approved only</p></div>
+  <div class="kpi accent-blue"><p class="kpi-label">Net {{ kpis.label }}</p><p class="kpi-value">{{ kpis.net_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Revenue minus expenses</p></div>
+  <div class="kpi accent-teal"><p class="kpi-label">Hours logged {{ kpis.label }}</p><p class="kpi-value">{{ kpis.hours_month|floatformat:0 }}<small>h</small></p><p class="kpi-sub">All projects</p></div>
 </div>
 <div class="grid grid-chart mb-4">
-  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Cash flow</p><p class="card-subtitle">Revenue and expenses, last 6 months ({{ company.currency }})</p></div></div><div class="chart-box tall"><canvas id="chart-cashflow"></canvas></div></div>
-  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p><p class="card-subtitle">Approved expenses</p></div></div><div class="chart-box tall"><canvas id="chart-categories"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Cash flow</p><p class="card-subtitle">Revenue and expenses, {{ period.label|lower }} ({{ company.currency }})</p></div></div><div class="chart-box tall"><canvas id="chart-cashflow"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p><p class="card-subtitle">Approved expenses, {{ period.label|lower }}</p></div></div><div class="chart-box tall"><canvas id="chart-categories"></canvas></div></div>
 </div>
 {% endif %}
 <div class="grid {% if charts.sees_money %}grid-3{% else %}grid-chart{% endif %} mb-4">
   {% if charts.sees_money %}
-  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Budget vs spend</p><p class="card-subtitle">Largest projects</p></div></div><div class="chart-box"><canvas id="chart-budget"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Budget vs spend</p><p class="card-subtitle">Largest projects, spend in {{ period.label|lower }}</p></div></div><div class="chart-box"><canvas id="chart-budget"></canvas></div></div>
   {% endif %}
-  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">Last 6 months</p></div></div><div class="chart-box"><canvas id="chart-hours"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Hours logged</p><p class="card-subtitle">{{ period.label }}</p></div></div><div class="chart-box"><canvas id="chart-hours"></canvas></div></div>
   <div class="card chart-card"><div class="card-header"><div><p class="card-title">Projects by status</p></div></div><div class="chart-box"><canvas id="chart-status"></canvas></div></div>
 </div>
 
@@ -103,13 +105,13 @@
       </thead>
       <tbody>
         {% for emp in active_employees %}
-        <tr>
+        <tr data-href="{% url 'employee_detail' emp.id %}" tabindex="0">
           <td>
             <div class="d-flex items-center gap-2">
               <div style="width:32px;height:32px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;">
                 {{ emp.user.first_name|first }}{{ emp.user.last_name|first }}
               </div>
-              <span style="font-weight:500;">{{ emp.user.first_name }} {{ emp.user.last_name }}</span>
+              <a href="{% url 'employee_detail' emp.id %}" style="font-weight:500;">{{ emp.user.get_full_name|default:emp.user.email }}</a>
             </div>
           </td>
           <td class="td-muted">{{ emp.job_title }}</td>
