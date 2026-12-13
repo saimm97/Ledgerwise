@@ -1,18 +1,55 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Project Payment Invoices</h1></div></div></div>
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Project Payment Invoices</h1>
+  <p class="page-subtitle">What clients have been billed, in which currency, and what is still owed.</p></div></div></div>
 <a href="{% url 'project-payment-invoice-add' %}" class="btn btn-primary">+ Add Invoice</a>
 
-<table class="table mt-3">
+<form method="get" class="card filter-bar mt-3 mb-4" aria-label="Invoice filters">
+  <div class="filter-grid">
+    <div class="filter-field filter-wide"><label for="i-q">Search</label>
+      <input type="search" id="i-q" name="q" value="{{ filter_values.q }}" placeholder="Invoice no, project, client, description"></div>
+    <div class="filter-field"><label for="i-project">Project</label>
+      <select id="i-project" name="project"><option value="">Any</option>
+        {% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label for="i-client">Client</label>
+      <select id="i-client" name="client"><option value="">Any</option>
+        {% for c in clients %}<option value="{{ c.pk }}"{% if filter_values.client == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label for="i-status">Status</label>
+      <select id="i-status" name="status"><option value="">Any</option>
+        {% for key, label in statuses %}<option value="{{ key }}"{% if filter_values.status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label for="i-currency">Currency</label>
+      <select id="i-currency" name="currency"><option value="">Any</option>
+        {% for code, label in currency_choices %}<option value="{{ code }}"{% if filter_values.currency == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label for="i-if">Issued from</label><input type="date" id="i-if" name="issued_from" value="{{ filter_values.issued_from }}"></div>
+    <div class="filter-field"><label for="i-it">Issued to</label><input type="date" id="i-it" name="issued_to" value="{{ filter_values.issued_to }}"></div>
+    <div class="filter-field"><label for="i-df">Due from</label><input type="date" id="i-df" name="due_from" value="{{ filter_values.due_from }}"></div>
+    <div class="filter-field"><label for="i-dt">Due to</label><input type="date" id="i-dt" name="due_to" value="{{ filter_values.due_to }}"></div>
+    <div class="filter-field"><label for="i-amin">Amount min</label><input type="number" step="0.01" id="i-amin" name="amount_min" value="{{ filter_values.amount_min }}"></div>
+    <div class="filter-field"><label for="i-amax">Amount max</label><input type="number" step="0.01" id="i-amax" name="amount_max" value="{{ filter_values.amount_max }}"></div>
+    <div class="filter-field"><label for="i-sort">Sort by</label>
+      <select id="i-sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if filter_values.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label><input type="checkbox" name="outstanding" value="1"{% if filter_values.outstanding %} checked{% endif %}> Only invoices with a balance due</label></div>
+    <div class="filter-actions"><button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a></div>
+  </div>
+</form>
+
+{% if totals %}
+<section class="grid grid-3 mb-4" aria-label="Totals by currency">
+  {% for t in totals %}
+  <div class="kpi-card"><div class="stat-info"><p class="stat-label">{{ t.currency }} &middot; {{ t.count }} invoice{{ t.count|pluralize }}</p>
+    <p class="stat-value">{{ t.invoiced|floatformat:2 }}</p>
+    <p class="text-muted" style="font-size:12px;">{{ t.received|floatformat:2 }} received &middot; {{ t.outstanding|floatformat:2 }} outstanding</p></div></div>
+  {% endfor %}
+</section>
+{% endif %}
+<p class="result-count">{{ result_count }} invoice{{ result_count|pluralize }}</p>
+
+<div class="card"><table class="table">
   <thead>
     <tr>
-      <th>Invoice No</th>
-      <th>Project</th>
-      <th>Amount</th>
-      <th>Amount Paid</th>
-      <th>Balance Due</th>
-      <th>Status</th>
-      <th>Actions</th>
+      <th>Invoice No</th><th>Project</th><th>Client</th><th>Issued</th><th>Due</th><th>Currency</th>
+      <th>Amount</th><th>Amount Paid</th><th>Balance Due</th><th>Status</th><th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -20,18 +57,25 @@
     <tr>
       <td>{{ invoice.invoice_no }}</td>
       <td>{{ invoice.project.name }}</td>
+      <td>{{ invoice.project.client.name|default:"-" }}</td>
+      <td>{{ invoice.issue_date|date:"d M Y" }}</td>
+      <td>{{ invoice.due_date|date:"d M Y" }}</td>
+      <td>{{ invoice.currency }}</td>
       <td>{{ invoice.total_amount }}</td>
-      <td>{{ invoice.amount_paid }}</td>
-      <td>{{ invoice.balance_due }}</td>
-      <td>{{ invoice.effective_status_display }}</td>
-      <td>
+      <td>{{ invoice.paid }}</td>
+      <td>{{ invoice.balance }}</td>
+      <td><span class="badge badge-status" data-status="{{ invoice.state }}">{{ invoice.state|title }}</span></td>
+      <td><div class="row-actions">
         <a href="{% url 'project-invoice-payments' invoice.id %}" class="btn btn-sm btn-info">View Payments</a>
         <a href="{% url 'project-payment-add' invoice.id %}" class="btn btn-sm btn-success">Add Payment</a>
-      </td>
+        {% if perms.finance.change_projectpaymentinvoice %}<a href="{% url 'project-payment-invoice-edit' invoice.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
+        {% if perms.finance.delete_projectpaymentinvoice %}<a href="{% url 'project-payment-invoice-delete' invoice.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+      </div></td>
     </tr>
     {% empty %}
-    <tr><td colspan="7">No invoices yet.</td></tr>
+    <tr><td colspan="11">No invoices match.</td></tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+{% include "partials/pagination.html" %}
 {% endblock %}
