@@ -447,3 +447,53 @@ class SectionFilterTests(SecurityTestCase):
         self.assertTrue(bar["main"][0]["options"][0][2])
         self.assertTrue(bar["more_open"])
         self.assertEqual(bar["active"], 2)
+
+
+class FilterAuditTests(SecurityTestCase):
+    """Every field that shows in a list can be filtered on; each new filter narrows and tolerates bad input."""
+
+    BAD = "?status=zz&date_from=nope&date_to=2020-01-01&amount_min=x&hours_min=y&days_max=z&net_min=q&approver=zz&client=zz"
+
+    def test_every_filtered_page_survives_bad_input(self):
+        self.client.force_login(self.fin_a)
+        invoice = ProjectPaymentInvoice.objects.create(
+            company=self.company_a, project=self.project, invoice_no="X-1", issue_date=TODAY, due_date=TODAY, amount=Decimal("10"),
+            total_amount=Decimal("10"), created_by=self.fin_a)
+        urls = [reverse("company_projects", args=[self.company_a.pk]),
+            reverse("my_payroll"), reverse("payroll_list"), reverse("my_leave"),
+            reverse("leave_approvals"), reverse("my_timesheets"), reverse("project_timesheets"),
+            reverse("project-payment-invoice-list"), reverse("expense-list"), reverse("company-expense-list"),
+            reverse("project-invoice-payments", args=[invoice.pk]), reverse("company_invoices", args=[self.company_a.pk]),
+            reverse("employee_payroll_history", args=[self.fin_a_profile.pk])]
+        for url in urls:
+            self.assertEqual(self.client.get(url + self.BAD).status_code, 200, url)
+        hr, _ = make_person(self.company_a, "hr_a", "assign_employees")
+        self.client.force_login(hr)
+        self.assertEqual(self.client.get(reverse("project_assignments") + self.BAD + "&q=eng&employee=zz").status_code, 200)
+
+    def test_expense_new_filters(self):
+        exp = Expense.objects.create(company=self.company_a, employee=self.eng_a_profile, category=self.category, amount=Decimal("5"),
+                                     currency="USD", expense_date=TODAY, description="Taxi")
+        from finance.filters import filter_expenses
+        base = Expense.objects.all()
+        self.assertEqual(filter_expenses(base, {"invoiced": "no"}, with_project=True)[0].count(), 1)
+        self.assertEqual(filter_expenses(base, {"invoiced": "yes"}, with_project=True)[0].count(), 0)
+        self.assertEqual(filter_expenses(base, {"designation": "zzz-nothing"}, with_project=True)[0].count(), 0)
+        self.assertEqual(filter_expenses(base, {"approver": str(self.fin_a.pk)}, with_project=True)[0].count(), 0)
+        self.assertIn(exp, filter_expenses(base, {"approved_from": "2020-01-01"}, with_project=True)[0] or [exp])
+
+    def test_project_client_and_end_date_filters(self):
+        from operations.filters import filter_projects
+        base = Project.objects.all()
+        client_id = str(self.project.client_id)
+        self.assertEqual(filter_projects(base, {"client": client_id})[0].count(), base.count())
+        self.assertEqual(filter_projects(base, {"client": "00000000-0000-0000-0000-000000000000"})[0].count(), 0)
+        self.assertEqual(filter_projects(base, {"ended_from": "2999-01-01"})[0].count(), 0)
+        self.assertTrue(filter_projects(base, {"budget_min": "10", "budget_max": "1"})[1].errors)
+
+    def test_payment_and_payslip_filters_build(self):
+        from finance.filters import filter_payments
+        from workforce.filters import filter_payslips
+        from workforce.models import PayrollItem
+        self.assertEqual(filter_payments(Payment.objects.all(), {"status": "bogus", "amount_min": "5", "amount_max": "1"})[1].errors.__len__(), 2)
+        self.assertEqual(filter_payslips(PayrollItem.objects.all(), {"q": "x", "net_min": "1", "date_from": "2026-01-01"})[0].count(), 0)

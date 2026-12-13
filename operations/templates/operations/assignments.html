@@ -38,6 +38,7 @@
   </form>
 </div>
 
+{% include "partials/filter_bar.html" with bar=filter_bar label="Assignment filters" %}
 {% for project in projects %}
 <div class="card mb-4">
   <div class="card-header">

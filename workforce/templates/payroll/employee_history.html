@@ -14,6 +14,7 @@
   <div class="kpi-card"><div class="stat-info"><p class="stat-label">Deductions, all time</p><p class="stat-value">{{ lifetime.deductions|floatformat:2 }}</p></div></div>
   <div class="kpi-card"><div class="stat-info"><p class="stat-label">Net, all time</p><p class="stat-value">{{ lifetime.net|floatformat:2 }}</p></div></div>
 </section>
+{% include "partials/filter_bar.html" with bar=filter_bar label="Filters" %}
 <div class="card"><div class="table-wrapper">
 <table class="table">
   <thead><tr><th>Payslip</th><th>Period</th><th>Pay basis</th><th class="text-right">Gross</th><th class="text-right">Deductions</th><th class="text-right">Net</th><th></th></tr></thead>

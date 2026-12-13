@@ -1,6 +1,8 @@
 import datetime
 import logging
 
+from django.contrib.auth import get_user_model
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -29,7 +31,7 @@ from workforce.services import generate_payroll
 
 from Ledgerwise.filtering import filter_bar
 
-from .filters import filter_leave, filter_payroll_runs, filter_timesheets
+from .filters import filter_leave, filter_payroll_runs, filter_payslips, filter_timesheets
 from .forms import LeaveRequestForm, TimesheetForm
 
 logger = logging.getLogger(__name__)
@@ -47,6 +49,17 @@ def _options(queryset, label=str):
 def _person(profile):
     return profile.user.get_full_name() or profile.user.email
 
+
+
+PAYSLIP_BAR = [
+    {"name": "q", "label": "Search", "kind": "search", "placeholder": "Payslip no or designation", "wide": True},
+    {"name": "date_from", "label": "Period from", "kind": "date"},
+    {"name": "date_to", "label": "Period to", "kind": "date"},
+    {"name": "salary_type", "label": "Pay basis", "kind": "select", "empty": "Any", "options": [("fixed", "Fixed salary"), ("hourly", "Hourly")], "advanced": True},
+    {"name": "net_min", "label": "Net from", "kind": "number", "advanced": True},
+    {"name": "net_max", "label": "Net to", "kind": "number", "advanced": True},
+    {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [("oldest", "Oldest first"), ("net_high", "Highest net")], "advanced": True},
+]
 
 TIMESHEET_STATUS = [("submitted", "Submitted"), ("approved", "Approved")]
 PAID_STATUS = [("unpaid", "Unpaid"), ("paid", "Paid")]
@@ -73,6 +86,8 @@ class MyTimesheetListView(LoginRequiredMixin, ListView):
             {"name": "paid", "label": "Payment", "kind": "select", "empty": "Any", "options": PAID_STATUS},
             {"name": "date_from", "label": "Date from", "kind": "date", "advanced": True},
             {"name": "date_to", "label": "Date to", "kind": "date", "advanced": True},
+            {"name": "hours_min", "label": "Hours from", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "hours_max", "label": "Hours to", "kind": "number", "advanced": True, "placeholder": "0"},
             {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": TIMESHEET_SORTS[1:], "advanced": True},
         ])
         return context
@@ -165,10 +180,14 @@ class ProjectTimesheetListView(SecureViewMixin, ListView):
         context["filter_bar"] = filter_bar(self.request.GET, [
             {"name": "project", "label": "Project", "kind": "select", "empty": "All projects", "options": _options(projects, lambda p: p.name)},
             {"name": "employee", "label": "Employee", "kind": "select", "empty": "Anyone", "options": _options(people, _person)},
+            {"name": "approver", "label": "Approved by", "kind": "select", "empty": "Anyone", "advanced": True,
+             "options": [(u.pk, u.get_full_name() or u.email) for u in get_user_model().objects.filter(company_id=user.company_id, approved_timesheets__isnull=False).distinct()]},
             {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": TIMESHEET_STATUS},
             {"name": "paid", "label": "Payment", "kind": "select", "empty": "Any", "options": PAID_STATUS},
             {"name": "date_from", "label": "Date from", "kind": "date", "advanced": True},
             {"name": "date_to", "label": "Date to", "kind": "date", "advanced": True},
+            {"name": "hours_min", "label": "Hours from", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "hours_max", "label": "Hours to", "kind": "number", "advanced": True, "placeholder": "0"},
             {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": TIMESHEET_SORTS[1:], "advanced": True},
         ])
         return context
@@ -224,8 +243,9 @@ class MyPayrollView(LoginRequiredMixin, ListView):
         if profile is None:
             # Users without an employee profile (for example a fresh superuser) have no payslips yet.
             return PayrollItem.objects.none()
-        return (PayrollItem.objects.filter(employee=profile)
-                .select_related("payroll_run").order_by("-payroll_run__period_start"))
+        queryset, filters = filter_payslips(PayrollItem.objects.filter(employee=profile).select_related("payroll_run"), self.request.GET)
+        _warn(self.request, filters)
+        return queryset
 
     def get_context_data(self, **kwargs):
         from django.utils import timezone as dj_tz
@@ -234,6 +254,7 @@ class MyPayrollView(LoginRequiredMixin, ListView):
         context["lifetime"] = _ytd(qs)
         context["this_year"] = _ytd(qs.filter(payroll_run__period_start__year=dj_tz.localdate().year))
         context["year"] = dj_tz.localdate().year
+        context["filter_bar"] = filter_bar(self.request.GET, PAYSLIP_BAR)
         return context
 
 
@@ -298,11 +319,13 @@ class EmployeePayrollHistoryView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         self.employee = self.get_employee()
-        return PayrollItem.objects.filter(employee=self.employee).select_related("payroll_run")
+        queryset, filters = filter_payslips(PayrollItem.objects.filter(employee=self.employee).select_related("payroll_run"), self.request.GET)
+        _warn(self.request, filters)
+        return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(employee=self.employee, lifetime=_ytd(self.object_list))
+        context.update(employee=self.employee, lifetime=_ytd(self.object_list), filter_bar=filter_bar(self.request.GET, PAYSLIP_BAR))
         return context
 
 
@@ -375,6 +398,10 @@ class PayrollRunListView(PayrollManagerMixin, ListView):
             {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": PayrollRunStatus.choices},
             {"name": "date_from", "label": "Period from", "kind": "date"},
             {"name": "date_to", "label": "Period to", "kind": "date"},
+            {"name": "created_by", "label": "Created by", "kind": "select", "empty": "Anyone", "advanced": True,
+             "options": [(u.pk, u.get_full_name() or u.email) for u in get_user_model().objects.filter(company_id=self.request.user.company_id, created_payroll_runs__isnull=False).distinct()]},
+            {"name": "processed_from", "label": "Processed from", "kind": "date", "advanced": True},
+            {"name": "processed_to", "label": "Processed to", "kind": "date", "advanced": True},
             {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [("oldest", "Oldest first")]},
         ])
         return context
@@ -401,6 +428,13 @@ class MyLeaveView(SecureViewMixin, ListView):
              "options": _options(self.company.leave_types.filter(is_active=True), lambda t: t.name)},
             {"name": "date_from", "label": "From", "kind": "date"},
             {"name": "date_to", "label": "To", "kind": "date"},
+            {"name": "days_min", "label": "Days from", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "days_max", "label": "Days to", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "half_day", "label": "Half day", "kind": "select", "empty": "Any", "options": [("yes", "Half days only"), ("no", "Full days only")], "advanced": True},
+            {"name": "decided_by", "label": "Decided by", "kind": "select", "empty": "Anyone", "advanced": True,
+             "options": [(u.pk, u.get_full_name() or u.email) for u in get_user_model().objects.filter(decided_leaves__isnull=False, company_id=self.request.user.company_id).distinct()]},
+            {"name": "requested_from", "label": "Requested from", "kind": "date", "advanced": True},
+            {"name": "requested_to", "label": "Requested to", "kind": "date", "advanced": True},
         ])
         year = timezone.localdate().year
         context["year"] = year
@@ -464,6 +498,13 @@ class LeaveApprovalListView(SecureViewMixin, ListView):
              "options": _options(self.request.user.company.leave_types.filter(is_active=True), lambda t: t.name)},
             {"name": "date_from", "label": "From", "kind": "date"},
             {"name": "date_to", "label": "To", "kind": "date"},
+            {"name": "days_min", "label": "Days from", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "days_max", "label": "Days to", "kind": "number", "advanced": True, "placeholder": "0"},
+            {"name": "half_day", "label": "Half day", "kind": "select", "empty": "Any", "options": [("yes", "Half days only"), ("no", "Full days only")], "advanced": True},
+            {"name": "decided_by", "label": "Decided by", "kind": "select", "empty": "Anyone", "advanced": True,
+             "options": [(u.pk, u.get_full_name() or u.email) for u in get_user_model().objects.filter(decided_leaves__isnull=False, company_id=self.request.user.company_id).distinct()]},
+            {"name": "requested_from", "label": "Requested from", "kind": "date", "advanced": True},
+            {"name": "requested_to", "label": "Requested to", "kind": "date", "advanced": True},
         ])
         return context
 
