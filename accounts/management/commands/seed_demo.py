@@ -82,8 +82,14 @@ class Command(BaseCommand):
             codename__in=["add_expense", "view_expense", "add_timesheet", "view_timesheet", "view_project"])
         hr_perms = Permission.objects.filter(
             codename__in=["view_project", "view_all_projects", "assign_employees", "view_timesheet", "view_leaverequest"])
+        # Company Admin: everything a finance manager can do, plus delete on records that are safe to delete.
+        # Payroll runs and payslips are never deletable or editable, so those models are left out.
+        admin_perms = Permission.objects.filter(
+            content_type__app_label__in=["finance", "workforce", "operations"],
+            codename__regex=r"^(add|change|view|delete)_",
+        ).exclude(content_type__model__in=["payrollrun", "payrollitem", "payrollitemline"]) | finance_perms
         roles = {}
-        for name, perms in (("Finance Manager", finance_perms), ("Engineer", staff_perms), ("HR", hr_perms)):
+        for name, perms in (("Company Admin", admin_perms), ("Finance Manager", finance_perms), ("Engineer", staff_perms), ("HR", hr_perms)):
             role, _ = Role.objects.get_or_create(name=name, company=company)
             role.permissions.set(perms)
             role.get_or_create_permission_group()
@@ -109,7 +115,7 @@ class Command(BaseCommand):
                 u.save()
             return profile(u, title, roles[role], salary_type, Decimal(amount), ago(400))
 
-        me = profile(user, "Finance Manager", roles["Finance Manager"], "fixed", Decimal("8500.00"), ago(700))
+        me = profile(user, "Finance Manager", roles["Company Admin"], "fixed", Decimal("8500.00"), ago(700))
         ava = person("ava.khan", "Ava", "Khan", "Senior Engineer", "hourly", "48.00")
         liam = person("liam.ortiz", "Liam", "Ortiz", "Product Designer", "hourly", "42.00")
         noor = person("noor.ali", "Noor", "Ali", "Engineering Lead", "fixed", "7200.00")
