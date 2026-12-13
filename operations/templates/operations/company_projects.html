@@ -45,7 +45,7 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>S.No</th>
       <th>Project</th>
                     <th>Status</th>
                     <th>Budget</th>
@@ -57,7 +57,7 @@
             <tbody>
                 {% for project in projects %}
                 <tr data-href="{% url 'project_detail' project.id %}" tabindex="0">
-                    <td class="id-cell" title="{{ project.pk }}">{{ project.pk|short_id }}</td>
+                    <td class="id-cell">{% serial forloop %}</td>
       <td>{{ project.name }}</td>
                     <td>
                         <span class="badge badge-status" data-status="{{ project.status|lower }}">

@@ -50,12 +50,12 @@
   </div>
   <div class="table-wrapper" style="border:none;">
     <table>
-      <thead><tr><th>ID</th>
+      <thead><tr><th>S.No</th>
       <th>Employee</th><th>Designation</th><th>Role on the project</th><th></th></tr></thead>
       <tbody>
         {% for a in project.employee_assignments.all %}
         <tr>
-          <td class="id-cell" title="{{ a.pk }}">{{ a.pk|short_id }}</td>
+          <td class="id-cell">{% serial forloop %}</td>
       <td>{{ a.employee.user.get_full_name|default:a.employee.user.username }}</td>
           <td>{{ a.employee.job_title|default:'-' }}</td>
           <td class="td-muted">{{ a.role_in_project }}</td>

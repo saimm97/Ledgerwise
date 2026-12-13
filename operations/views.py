@@ -21,7 +21,7 @@ from Ledgerwise.mixins import (
     visible_projects,
 )
 
-from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
+from Ledgerwise.exports import FORMATS, col, export_response, serial_col, requested_format
 from .forms import AssignmentForm, EmployeeProjectForm, ProjectWithClientForm
 from .models import Client, Company, EmployeeProject, Project
 
@@ -47,7 +47,7 @@ class CompanyProjectListView(SecureViewMixin, DetailView):
         rows = rows.select_related("project_manager__user", "client").prefetch_related("employee_assignments")
         who = lambda p: p.project_manager.user.get_full_name() or p.project_manager.user.email if p.project_manager else ""  # noqa: E731
         return export_response(fmt, title=f"{self.object.name} projects", name="projects", params=request.GET, rows=rows, columns=[
-            id_col(), col("Project", "name"), col("Client", "client.name"), col("Status", "get_status_display"),
+            serial_col(), col("Project", "name"), col("Client", "client.name"), col("Status", "get_status_display"),
             col("Project manager", who), col("Budget", "budget", "money"), col("Start date", "start_date", "date"),
             col("End date", "end_date", "date"), col("People assigned", lambda p: len(p.employee_assignments.all()), "number"),
             col("Registered", "created_at", "date")])
@@ -97,7 +97,7 @@ class ProjectDetailView(SecureViewMixin, DetailView):
         who = lambda a: a.employee.user.get_full_name() or a.employee.user.email  # noqa: E731
         rows = [{"a": a, "hours": hours, "approved": approved} for a, hours, approved in context["assignments"]]
         return export_response(fmt, title=f"{self.object.name}: team", name=f"team-{self.object.name}", params=request.GET, rows=rows, columns=[
-            col("ID", lambda r: r["a"].pk, "id"), col("Employee", lambda r: who(r["a"])), col("Designation", lambda r: r["a"].employee.job_title),
+            serial_col(), col("Employee", lambda r: who(r["a"])), col("Designation", lambda r: r["a"].employee.job_title),
             col("Role in project", lambda r: r["a"].role_in_project), col("Hours logged", lambda r: r["hours"], "number"),
             col("Approved hours", lambda r: r["approved"], "number")])
 
@@ -211,7 +211,7 @@ class AssignmentsView(SecureViewMixin, TemplateView):
         rows = [a for project in projects for a in project.employee_assignments.all()]
         who = lambda a: a.employee.user.get_full_name() or a.employee.user.email  # noqa: E731
         return export_response(fmt, title="Project assignments", name="assignments", params=request.GET, rows=rows, columns=[
-            id_col(), col("Project", "project.name"), col("Project status", "project.status"), col("Employee", who),
+            serial_col(), col("Project", "project.name"), col("Project status", "project.status"), col("Employee", who),
             col("Designation", "employee.job_title"), col("Role in project", "role_in_project")])
 
     def get_context_data(self, **kwargs):
