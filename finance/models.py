@@ -7,6 +7,8 @@ from django.conf import settings
 from django.utils import timezone
 from operations.models import Company, Project, Client
 
+from .currencies import CURRENCY_CHOICES
+
 
 class ExpenseCategory(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -267,6 +269,10 @@ class ProjectPaymentInvoice(models.Model):
     issue_date = models.DateField(default=default_issue_date)
     due_date = models.DateField()
     amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    currency = models.CharField(
+        max_length=3, choices=CURRENCY_CHOICES, default="USD",
+        help_text="The currency the client pays this invoice in.",
+    )
     tax_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -404,6 +410,9 @@ class Payment(models.Model):
             raise ValidationError("Payment cannot exceed invoice balance.")
 
     def save(self, *args, **kwargs):
+        if self.invoice_id:
+            # A payment is always in the currency its invoice was issued in.
+            self.currency = self.invoice.currency
         self.full_clean()
         super().save(*args, **kwargs)
         self.invoice.update_payment_status()

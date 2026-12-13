@@ -10,6 +10,8 @@
         <a href="{% url 'expense-add' %}" class="btn btn-primary">Add Expense</a>
     </div>
 
+    {% include "partials/expense_filter.html" %}
+
     <div class="card">
         <table class="table table-striped">
             <thead>
@@ -20,7 +22,7 @@
                     <th>Amount</th>
                     <th>Status</th>
                     <th>Date</th>
-                   
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -36,16 +38,20 @@
                         </span>
                     </td>
                     <td>{{ expense.expense_date }}</td>
-                    
+                    <td><div class="row-actions">
+                      {% if perms.finance.change_expense %}<a href="{% url 'expense-edit' expense.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
+                      {% if perms.finance.delete_expense %}<a href="{% url 'expense-delete' expense.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+                    </div></td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="7" class="text-center text-muted">No expenses found.</td>
+                    <td colspan="7" class="text-center text-muted">No expenses match.</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% include "partials/pagination.html" %}
 
 </div>
 

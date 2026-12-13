@@ -1,9 +1,9 @@
-
 {% extends "base.html" %}
 
 {% block content %}
 <div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Company Expenses</h1></div></div></div>
 <a href="{% url 'company-expense-add' %}" class="btn btn-primary">Add Company Expense</a>
+{% include "partials/expense_filter.html" %}
 <table class="table table-bordered">
     <thead>
         <tr>
@@ -11,7 +11,9 @@
             <th>Category</th>
             <th>Description</th>
             <th>Amount</th>
+            <th>Status</th>
             <th>Employee</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -20,14 +22,18 @@
             <td>{{ expense.expense_date }}</td>
             <td>{{ expense.category.name }}</td>
             <td>{{ expense.description }}</td>
-            <td>{{ expense.amount }}</td>
+            <td>{{ expense.amount }} {{ expense.currency }}</td>
+            <td><span class="badge badge-status" data-status="{{ expense.status|lower }}">{{ expense.status|title }}</span></td>
             <td>{{ expense.employee.user.email }}</td>
+            <td><div class="row-actions">
+              {% if perms.finance.change_expense %}<a href="{% url 'expense-edit' expense.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
+              {% if perms.finance.delete_expense %}<a href="{% url 'expense-delete' expense.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+            </div></td>
         </tr>
         {% empty %}
-        <tr><td colspan="5">No company expenses yet.</td></tr>
+        <tr><td colspan="7">No company expenses match.</td></tr>
         {% endfor %}
     </tbody>
 </table>
-
-
+{% include "partials/pagination.html" %}
 {% endblock %}

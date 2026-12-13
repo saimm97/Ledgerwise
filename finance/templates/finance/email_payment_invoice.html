@@ -35,41 +35,41 @@
 
             <tr class="item">
                 <td>{{ invoice.description|default:"Project Payment" }}</td>
-                <td class="right">{{ invoice.amount|floatformat:2 }}</td>
+                <td class="right">{{ invoice.amount|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
 
             <tr class="total-row">
                 <td class="right">Subtotal:</td>
-                <td class="right">{{ invoice.amount|floatformat:2 }}</td>
+                <td class="right">{{ invoice.amount|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
 
             {% if invoice.tax_amount > 0 %}
             <tr>
                 <td class="right">Tax ({{ invoice.tax_percentage }}%):</td>
-                <td class="right">{{ invoice.tax_amount|floatformat:2 }}</td>
+                <td class="right">{{ invoice.tax_amount|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
             {% endif %}
 
             {% if invoice.discount_amount > 0 %}
             <tr>
                 <td class="right">Discount:</td>
-                <td class="right">-{{ invoice.discount_amount|floatformat:2 }}</td>
+                <td class="right">-{{ invoice.discount_amount|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
             {% endif %}
 
             <tr class="total-row">
                 <td class="right">Total:</td>
-                <td class="right">{{ invoice.total_amount|floatformat:2 }}</td>
+                <td class="right">{{ invoice.total_amount|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
 
             <tr>
                 <td class="right">Amount Paid:</td>
-                <td class="right">{{ invoice.amount_paid|floatformat:2 }}</td>
+                <td class="right">{{ invoice.amount_paid|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
 
             <tr>
                 <td class="right">Balance Due:</td>
-                <td class="right">{{ invoice.balance_due|floatformat:2 }}</td>
+                <td class="right">{{ invoice.balance_due|floatformat:2 }} {{ invoice.currency }}</td>
             </tr>
         </table>
 
