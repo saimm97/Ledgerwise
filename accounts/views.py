@@ -18,7 +18,7 @@ from django.views.generic import DetailView
 
 from accounts.forms import AvatarForm
 from accounts.models import User
-from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
+from Ledgerwise.exports import FORMATS, col, export_response, serial_col, requested_format
 from Ledgerwise.security import client_ip
 from Ledgerwise.mixins import visible_projects
 
@@ -124,9 +124,9 @@ def dashboard_view(request):
         who = lambda u: (u.get_full_name() or u.email) if u else ""  # noqa: E731
         if request.GET.get("table") == "projects":
             return export_response(fmt, title="Active projects", name="active-projects", params=request.GET, rows=active_projects, columns=[
-                id_col(), col("Project", "name"), col("Project manager", lambda p: who(p.project_manager.user if p.project_manager else None))])
+                serial_col(), col("Project", "name"), col("Project manager", lambda p: who(p.project_manager.user if p.project_manager else None))])
         return export_response(fmt, title="Active employees", name="active-employees", params=request.GET, rows=active_employees, columns=[
-            id_col(), col("Name", lambda e: who(e.user)), col("Designation", "job_title"), col("Role", "role.name")])
+            serial_col(), col("Name", lambda e: who(e.user)), col("Designation", "job_title"), col("Role", "role.name")])
 
     context = {
         "company": company,
