@@ -1,3 +1,4 @@
+import datetime
 import logging
 
 from django.contrib import messages
@@ -391,3 +392,65 @@ class LeaveDecideView(SecureViewMixin, View):
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
         return redirect("leave_approvals")
+
+
+class EmployeeDetailView(SecureViewMixin, DetailView):
+    """One employee's page, opened from the dashboard's employee list.
+
+    Everyone in the company may see the basic card (name, title, role, joined, projects). More is shown
+    only to people who need it:
+      * "full"    - the employee themself, finance, HR and project administrators: leave, hours, timesheets;
+      * "manager" - the manager of a project the employee works on: hours and timesheets, no pay;
+      * salary and pay details only for the employee themself and finance.
+    Another company's employee answers 404."""
+    model = EmployeeProfile
+    template_name = "workforce/employee_detail.html"
+    context_object_name = "employee"
+
+    def get_queryset(self):
+        return (EmployeeProfile.objects.filter(company=self.request.user.company_id)
+                .select_related("user", "role", "company"))
+
+    def get_context_data(self, **kwargs):
+        from django.db.models import Sum
+        from Ledgerwise import analytics
+        from Ledgerwise.mixins import (ASSIGN_EMPLOYEES_PERM, MANAGE_PROJECT_PERM, VIEW_ALL_PROJECTS_PERM,
+                                       visible_projects)
+        context = super().get_context_data(**kwargs)
+        emp, user = self.object, self.request.user
+        own = self.profile is not None and self.profile.pk == emp.pk
+        finance = user.has_perm(FINANCE_MANAGER_PERM)
+        hr = any(user.has_perm(p) for p in (ASSIGN_EMPLOYEES_PERM, VIEW_ALL_PROJECTS_PERM, MANAGE_PROJECT_PERM))
+        manages = (self.profile is not None
+                   and emp.project_assignments.filter(project__project_manager=self.profile).exists())
+        full = own or finance or hr
+        context.update(
+            can_see_work=full or manages,
+            can_see_leave=full or manages,
+            can_see_pay=own or finance,
+            can_edit=user.has_perm("workforce.change_employeeprofile"),
+            can_delete=user.has_perm("workforce.delete_employeeprofile"),
+            is_own=own,
+        )
+        visible_ids = set(visible_projects(user).values_list("pk", flat=True))
+        context["assignments"] = list(emp.project_assignments.select_related("project").order_by("project__name"))
+        context["visible_project_ids"] = visible_ids
+        if context["can_see_work"]:
+            today = timezone.localdate()
+            since = today - datetime.timedelta(days=30)
+            context["hours_30d"] = (Timesheet.objects.filter(employee=emp, date__gte=since)
+                                    .aggregate(t=Sum("hours_worked"))["t"] or 0)
+            context["recent_timesheets"] = (Timesheet.objects.filter(employee=emp)
+                                            .select_related("project").order_by("-date")[:10])
+            weekly = analytics.weekly_hours(emp)
+            context["chart_specs"] = [{"id": "chart-emp-hours", "type": "bar", "labels": weekly["labels"], "unit": "h",
+                                       "datasets": [{"label": "Hours", "data": weekly["hours"], "color": "--chart-3"}]}]
+        if context["can_see_leave"]:
+            leave_rules.ensure_default_leave_types(emp.company)
+            year = timezone.localdate().year
+            context["leave_year"] = year
+            context["balances"] = [leave_rules.balance(emp, t, year) for t in emp.company.leave_types.filter(is_active=True)]
+        if context["can_see_pay"]:
+            context["allowances"] = emp.allowances.filter(is_active=True)
+            context["recoveries"] = emp.recoveries.filter(is_active=True)
+        return context

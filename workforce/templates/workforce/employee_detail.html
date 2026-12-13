@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ employee.user.get_full_name|default:employee.user.email }}{% endblock %}
+
+{% block extra_js %}
+{% if chart_specs %}
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+{{ chart_specs|json_script:"chart-data" }}
+<script src="{% static 'js/charts.js' %}"></script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="detail-hero">
+  <div class="detail-hero-row">
+    <div class="person">
+      <span class="avatar">{{ employee.user.get_full_name|default:employee.user.email|slice:":1"|upper }}</span>
+      <div>
+        <span class="badge">{% if employee.is_active %}Active{% else %}Inactive{% endif %}</span>
+        <h1 style="margin-top:10px;">{{ employee.user.get_full_name|default:employee.user.email }}</h1>
+        <p>{{ employee.job_title }}{% if employee.role %} &middot; {{ employee.role.name }}{% endif %}</p>
+      </div>
+    </div>
+    <div class="btn-group">
+      <a href="{% url 'dashboard' %}" class="btn btn-sm">Dashboard</a>
+      {% if can_see_pay %}<a href="{% url 'employee_payroll_history' employee.pk %}" class="btn btn-sm">Payroll history</a>{% endif %}
+      {% if can_edit %}<a href="{% url 'employee_edit' employee.pk %}" class="btn btn-sm">Edit</a>{% endif %}
+      {% if can_delete %}<a href="{% url 'employee_delete' employee.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+    </div>
+  </div>
+  <div class="detail-meta">
+    <span>Email: <b>{{ employee.user.email }}</b></span>
+    <span>Employment: <b>{{ employee.employment_type|title }}</b></span>
+    <span>Joined: <b>{{ employee.joining_date|date:"d M Y" }}</b></span>
+    <span>Projects: <b>{{ assignments|length }}</b></span>
+  </div>
+</section>
+
+{% if can_see_work %}
+<div class="grid grid-3 mb-4">
+  <div class="stat-card"><div class="stat-info"><p class="stat-label">Hours, last 30 days</p><p class="stat-value">{{ hours_30d|floatformat:1 }}</p></div></div>
+  <div class="stat-card"><div class="stat-info"><p class="stat-label">Active projects</p><p class="stat-value">{{ assignments|length }}</p></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Weekly hours</p><p class="card-subtitle">Last 8 weeks</p></div></div><div class="chart-box"><canvas id="chart-emp-hours"></canvas></div></div>
+</div>
+{% endif %}
+
+<div class="detail-grid">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Projects</h2></div>
+    <div class="table-wrapper"><table class="table">
+      <thead><tr><th>Project</th><th>Role in project</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for a in assignments %}
+        <tr{% if a.project_id in visible_project_ids %} data-href="{% url 'project_detail' a.project_id %}" tabindex="0"{% endif %}>
+          <td>{{ a.project.name }}</td><td>{{ a.role_in_project }}</td><td>{{ a.project.status|title }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="3" class="text-muted">Not assigned to any project.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  {% if can_see_pay %}
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Pay</h2></div>
+    <dl class="kv-list">
+      <div><dt>Salary type</dt><dd>{{ employee.salary_type|title }}</dd></div>
+      {% if employee.base_salary is not None %}<div><dt>Monthly salary</dt><dd>{{ employee.base_salary }} {{ employee.company.currency }}</dd></div>{% endif %}
+      {% if employee.hourly_rate is not None %}<div><dt>Hourly rate</dt><dd>{{ employee.hourly_rate }} {{ employee.company.currency }}</dd></div>{% endif %}
+      <div><dt>Provident fund</dt><dd>{{ employee.provident_fund_rate }}%</dd></div>
+      <div><dt>Paid by hours</dt><dd>{{ employee.pay_by_hours|yesno:"Yes,No" }}</dd></div>
+      {% for a in allowances %}<div><dt>Allowance: {{ a.name }}</dt><dd>{{ a.amount }}</dd></div>{% endfor %}
+      {% for r in recoveries %}<div><dt>{{ r.label }}</dt><dd>{{ r.balance }} left</dd></div>{% endfor %}
+    </dl>
+  </div>
+  {% endif %}
+</div>
+
+{% if can_see_leave %}
+<div class="card mb-4 mt-4">
+  <div class="card-header"><h2 class="card-title">Leave balance {{ leave_year }}</h2></div>
+  <div class="table-wrapper"><table class="table">
+    <thead><tr><th>Leave type</th><th class="text-right">Quota</th><th class="text-right">Used</th><th class="text-right">Pending</th><th class="text-right">Left</th></tr></thead>
+    <tbody>{% for b in balances %}<tr><td>{{ b.leave_type.name }}</td><td class="text-right">{% if b.quota is None %}No limit{% else %}{{ b.quota }}{% endif %}</td><td class="text-right">{{ b.used }}</td><td class="text-right">{{ b.pending }}</td><td class="text-right">{% if b.left is None %}-{% else %}{{ b.left }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if can_see_work %}
+<div class="card mb-4">
+  <div class="card-header"><h2 class="card-title">Recent timesheets</h2></div>
+  <div class="table-wrapper"><table class="table">
+    <thead><tr><th>Date</th><th>Project</th><th class="text-right">Hours</th><th>Status</th></tr></thead>
+    <tbody>{% for t in recent_timesheets %}<tr><td>{{ t.date|date:"d M Y" }}</td><td>{{ t.project.name }}</td><td class="text-right">{{ t.hours_worked }}</td><td>{{ t.get_status_display }}</td><td><div class="row-actions">{% if perms.workforce.change_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_edit' t.pk %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}{% if perms.workforce.delete_timesheet and t.payed_status != "paid" %}<a href="{% url 'timesheet_admin_delete' t.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}</div></td></tr>
+    {% empty %}<tr><td colspan="5" class="text-muted">No timesheets yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}
