@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Create Project{% endblock %}
-{% block page_name %}Create Project{% endblock %}
+{% block title %}{% if is_edit %}Edit Project{% else %}Create Project{% endif %}{% endblock %}
+{% block page_name %}{% if is_edit %}Edit Project{% else %}Create Project{% endif %}{% endblock %}
 
 {% block page_header %}
 <div class="page-header">
   <div class="page-header-row">
     <div>
-      <h1 class="page-title">Create Project</h1>
-      <p class="page-subtitle">Add a new project along with client details</p>
+      <h1 class="page-title">{% if is_edit %}Edit Project{% else %}Create Project{% endif %}</h1>
+      <p class="page-subtitle">{% if is_edit %}Update the project and its client details{% else %}Add a new project along with client details{% endif %}</p>
     </div>
     <a href="{% url 'company_projects' company.pk %}" class="btn btn-ghost">
       Back to Projects
@@ -141,7 +141,7 @@
       <div class="d-flex gap-2">
         <a href="{% url 'company_projects' company.pk %}" class="btn btn-ghost">Cancel</a>
         <button type="submit" form="project-form" class="btn btn-primary">
-          Create Project
+          {% if is_edit %}Save changes{% else %}Create Project{% endif %}
         </button>
       </div>
     </div>
