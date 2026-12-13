@@ -10,6 +10,7 @@
       <div class="filter-field"><label for="e-project">Project</label><select id="e-project" name="project"><option value="">All projects</option>{% for p in projects %}<option value="{{ p.pk }}"{% if filter_values.project == p.pk|stringformat:"s" %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
       {% endif %}
       <div class="filter-actions">
+        {% include "partials/export_menu.html" %}
         <a href="?" class="btn btn-secondary btn-sm">Clear{% if filters_active %} ({{ filters_active }}){% endif %}</a>
         <button type="submit" class="btn btn-primary btn-sm">Apply</button>
       </div>

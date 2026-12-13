@@ -7,6 +7,7 @@
   <div class="filter-main">
     {% for f in bar.main %}{% include "partials/filter_field.html" %}{% endfor %}
     <div class="filter-actions">
+        {% include "partials/export_menu.html" %}
       <a href="?" class="btn btn-secondary btn-sm">Clear{% if bar.active %} ({{ bar.active }}){% endif %}</a>
       <button type="submit" class="btn btn-primary btn-sm">Apply</button>
     </div>

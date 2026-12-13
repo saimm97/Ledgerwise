@@ -1,0 +1,9 @@
+{% load ledgerwise_ui %}
+{% if export_formats %}
+<details class="export-menu">
+  <summary class="btn btn-secondary btn-sm">Export</summary>
+  <div class="export-links">
+    {% for key, label in export_formats.items %}<a href="{% export_url key export_table|default:"" %}">{{ label }}</a>{% endfor %}
+  </div>
+</details>
+{% endif %}
