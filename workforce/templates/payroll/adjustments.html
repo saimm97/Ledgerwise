@@ -34,11 +34,12 @@
 <div class="card mb-4">
   <div class="card-header"><div><p class="card-title">Allowances</p><p class="card-subtitle">Paid every month on top of basic pay</p></div></div>
   <div class="table-wrapper" style="border:none;"><table class="table">
-    <thead><tr><th>Employee</th><th>Allowance</th><th class="text-right">Monthly amount</th><th>Tax</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Employee</th><th>Designation</th><th>Allowance</th><th class="text-right">Monthly amount</th><th>Tax</th><th>Status</th><th></th></tr></thead>
     <tbody>
       {% for a in allowances %}
       <tr{% if not a.is_active %} style="opacity:.6"{% endif %}>
         <td>{{ a.employee.user.get_full_name|default:a.employee.user.username }}</td>
+        <td>{{ a.employee.job_title|default:'-' }}</td>
         <td>{{ a.name }}</td>
         <td class="text-right">{{ a.amount|floatformat:"2g" }}</td>
         <td>{% if a.taxable %}Taxable{% else %}<span class="text-muted">Not taxed</span>{% endif %}</td>
@@ -48,7 +49,7 @@
           <form method="post" action="{% url 'allowance_toggle' a.id %}" style="display:inline;">{% csrf_token %}<button class="btn btn-sm btn-ghost" type="submit">{% if a.is_active %}Switch off{% else %}Switch on{% endif %}</button></form>
         </td>
       </tr>
-      {% empty %}<tr><td colspan="6" class="text-center text-muted" style="padding:28px;">No allowances yet.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7" class="text-center text-muted" style="padding:28px;">No allowances yet.</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>
@@ -56,11 +57,12 @@
 <div class="card mb-4">
   <div class="card-header"><div><p class="card-title">Loans, advances and penalties</p><p class="card-subtitle">Taken back from pay in instalments until nothing is left</p></div></div>
   <div class="table-wrapper" style="border:none;"><table class="table">
-    <thead><tr><th>Employee</th><th>Type</th><th>Note</th><th class="text-right">Total</th><th class="text-right">Per run</th><th style="min-width:150px;">Recovered</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Employee</th><th>Designation</th><th>Type</th><th>Note</th><th class="text-right">Total</th><th class="text-right">Per run</th><th style="min-width:150px;">Recovered</th><th>Status</th><th></th></tr></thead>
     <tbody>
       {% for r in recoveries %}
       <tr{% if not r.is_active %} style="opacity:.6"{% endif %}>
         <td>{{ r.employee.user.get_full_name|default:r.employee.user.username }}</td>
+        <td>{{ r.employee.job_title|default:'-' }}</td>
         <td>{{ r.get_kind_display }}</td>
         <td class="td-muted">{{ r.description|default:"-" }}</td>
         <td class="text-right">{{ r.total_amount|floatformat:"2g" }}</td>
@@ -75,7 +77,7 @@
           {% if r.balance > 0 %}<form method="post" action="{% url 'recovery_toggle' r.id %}" style="display:inline;">{% csrf_token %}<button class="btn btn-sm btn-ghost" type="submit">{% if r.is_active %}Stop{% else %}Resume{% endif %}</button></form>{% endif %}
         </td>
       </tr>
-      {% empty %}<tr><td colspan="8" class="text-center text-muted" style="padding:28px;">No loans, advances or penalties yet.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="9" class="text-center text-muted" style="padding:28px;">No loans, advances or penalties yet.</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>

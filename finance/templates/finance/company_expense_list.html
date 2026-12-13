@@ -13,6 +13,7 @@
             <th>Amount</th>
             <th>Status</th>
             <th>Employee</th>
+            <th>Designation</th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -24,14 +25,15 @@
             <td>{{ expense.description }}</td>
             <td class="nowrap">{{ expense.amount }} {{ expense.currency }}</td>
             <td><span class="badge badge-status" data-status="{{ expense.status|lower }}">{{ expense.status|title }}</span></td>
-            <td>{{ expense.employee.user.email }}</td>
+            <td>{{ expense.employee.user.get_full_name|default:expense.employee.user.email }}</td>
+            <td>{{ expense.employee.job_title|default:'-' }}</td>
             <td><div class="row-actions">
               {% if perms.finance.change_expense %}<a href="{% url 'expense-edit' expense.id %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
               {% if perms.finance.delete_expense %}<a href="{% url 'expense-delete' expense.id %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
             </div></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7">No company expenses match.</td></tr>
+        <tr><td colspan="8">No company expenses match.</td></tr>
         {% endfor %}
     </tbody>
 </table>

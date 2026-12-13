@@ -48,11 +48,12 @@
   </div>
   <div class="table-wrapper" style="border:none;">
     <table>
-      <thead><tr><th>Employee</th><th>Role on the project</th><th></th></tr></thead>
+      <thead><tr><th>Employee</th><th>Designation</th><th>Role on the project</th><th></th></tr></thead>
       <tbody>
         {% for a in project.employee_assignments.all %}
         <tr>
           <td>{{ a.employee.user.get_full_name|default:a.employee.user.username }}</td>
+          <td>{{ a.employee.job_title|default:'-' }}</td>
           <td class="td-muted">{{ a.role_in_project }}</td>
           <td style="text-align:right;">
             <form method="post" style="display:inline;">
@@ -62,7 +63,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="3" class="text-muted" style="padding:20px;">Nobody is assigned yet.</td></tr>
+        <tr><td colspan="4" class="text-muted" style="padding:20px;">Nobody is assigned yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
