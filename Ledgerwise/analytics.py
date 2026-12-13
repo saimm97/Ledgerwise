@@ -1,8 +1,13 @@
 """Chart-ready numbers for the dashboard and project pages.
 
 Every function takes an already company-scoped queryset or object and returns plain lists of
-labels and floats, so the templates can hand them straight to Chart.js with ``json_script``."""
+labels and floats, so the templates can hand them straight to Chart.js with ``json_script``.
+
+Most functions accept an optional ``period`` (see ``resolve_period``) so the same numbers can be
+shown for a chosen month, year or date range instead of the default last six months."""
+import calendar
 import datetime
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db.models import Sum
@@ -11,6 +16,19 @@ from django.utils import timezone
 
 from finance.models import Expense, Payment
 from workforce.models import Timesheet
+
+MAX_MONTHS = 36   # a chart with more bars than this is unreadable; longer ranges show the latest 36 months
+
+PRESETS = (
+    ("6m", "Last 6 months"),
+    ("this_month", "This month"),
+    ("last_month", "Last month"),
+    ("3m", "Last 3 months"),
+    ("12m", "Last 12 months"),
+    ("this_year", "This year"),
+    ("last_year", "Last year"),
+)
+PRESET_LABELS = dict(PRESETS)
 
 
 def _num(value):
@@ -34,6 +52,124 @@ def month_label(day):
     return day.strftime("%b %y")
 
 
+def _month_end(day):
+    return day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+
+def _add_months(day, n):
+    index = day.year * 12 + day.month - 1 + n
+    return datetime.date(index // 12, index % 12 + 1, 1)
+
+
+@dataclass
+class Period:
+    """A chosen stretch of time: inclusive ``start`` and ``end`` dates plus a readable label."""
+    start: datetime.date
+    end: datetime.date
+    label: str
+    key: str = "6m"
+    is_default: bool = True
+    errors: list = field(default_factory=list)
+
+    @property
+    def months(self):
+        """First day of every month the period touches (the latest MAX_MONTHS at most)."""
+        first = self.start.replace(day=1)
+        count = (self.end.year - first.year) * 12 + self.end.month - first.month + 1
+        months = [_add_months(first, i) for i in range(max(count, 1))]
+        return months[-MAX_MONTHS:]
+
+
+def _parse_date(value):
+    try:
+        return datetime.date.fromisoformat((value or "").strip())
+    except ValueError:
+        return None
+
+
+def _preset_period(key, today, earliest=None):
+    first_this = today.replace(day=1)
+    if key == "all" and earliest:
+        return earliest, max(today, earliest)
+    if key == "this_month":
+        return first_this, today
+    if key == "last_month":
+        first = _add_months(first_this, -1)
+        return first, _month_end(first)
+    if key == "3m":
+        return _add_months(first_this, -2), today
+    if key == "12m":
+        return _add_months(first_this, -11), today
+    if key == "this_year":
+        return datetime.date(today.year, 1, 1), today
+    if key == "last_year":
+        return datetime.date(today.year - 1, 1, 1), datetime.date(today.year - 1, 12, 31)
+    return _add_months(first_this, -5), today      # "6m", also the fallback
+
+
+def resolve_period(params, today=None, earliest=None, default="6m"):
+    """Read the date filter from a GET dict.
+
+    Precedence: a custom ``date_from`` / ``date_to`` range, then a ``month`` (YYYY-MM), then a ``year``,
+    then a ``preset`` name, then the default (last six months). ``earliest`` stops a range from starting
+    before something existed (for example the day a project was registered); when it is given, an "all"
+    preset ("Since registered") is also understood. ``default`` names the preset used when nothing is
+    chosen. Bad input never raises: it
+    is ignored and listed in ``period.errors`` so the page can say so."""
+    today = today or timezone.localdate()
+    errors = []
+    get = (params.get if hasattr(params, "get") else dict(params).get)
+
+    date_from, date_to = get("date_from", ""), get("date_to", "")
+    if date_from or date_to:
+        start, end = _parse_date(date_from), _parse_date(date_to)
+        if (date_from and start is None) or (date_to and end is None):
+            errors.append("One of the dates was not understood, so it was ignored.")
+    if (date_from or date_to) and (start or end):
+        start = start or earliest or _add_months(today.replace(day=1), -(MAX_MONTHS - 1))
+        end = end or today
+        if start > end:
+            errors.append("The start date is after the end date, so the default period is shown.")
+        else:
+            if earliest and start < earliest:
+                start = earliest
+            label = f"{start:%d %b %Y} to {end:%d %b %Y}"
+            return Period(start, end, label, key="custom", is_default=False, errors=errors)
+
+    month = (get("month", "") or "").strip()
+    if month:
+        try:
+            first = datetime.datetime.strptime(month, "%Y-%m").date()
+            return Period(first, _month_end(first), f"{first:%B %Y}", key="month", is_default=False, errors=errors)
+        except ValueError:
+            errors.append("The month was not understood, so it was ignored.")
+
+    year = (get("year", "") or "").strip()
+    if year:
+        if year.isdigit() and 1990 <= int(year) <= today.year + 1:
+            y = int(year)
+            return Period(datetime.date(y, 1, 1), datetime.date(y, 12, 31), str(y), key="year",
+                          is_default=False, errors=errors)
+        errors.append("The year was not understood, so it was ignored.")
+
+    labels = dict(PRESET_LABELS, **({"all": "Since registered"} if earliest else {}))
+    preset = (get("preset", "") or "").strip()
+    if preset not in labels:
+        preset = default if default in labels else "6m"
+    start, end = _preset_period(preset, today, earliest)
+    if earliest and start < earliest:
+        start = earliest
+    return Period(start, end, labels[preset], key=preset, is_default=(preset == default), errors=errors)
+
+
+def filter_values(period, params):
+    """What to show in the filter form: the user's own input, so a typed value is not lost on reload."""
+    get = params.get
+    return {"preset": period.key if period.key in PRESET_LABELS or period.key == "all" else get("preset", ""),
+            "month": get("month", ""), "year": get("year", ""),
+            "date_from": get("date_from", ""), "date_to": get("date_to", "")}
+
+
 def _by_month(rows, months):
     """rows: iterable of (month, total) -> a list of floats lined up with ``months``."""
     totals = {}
@@ -43,52 +179,71 @@ def _by_month(rows, months):
     return [totals.get(m, 0.0) for m in months]
 
 
-def company_cashflow(company, count=6):
-    """Confirmed payments received against approved expenses, month by month."""
+def _window(period, count):
+    """(months, first day, last day or None) for a chart: the chosen period, or the last ``count`` months."""
+    if period is not None:
+        return period.months, max(period.start, period.months[0]), period.end
     months = month_starts(count)
-    since = months[0]
-    payments = (Payment.objects.filter(company=company, status="confirmed")
-                .annotate(when=Coalesce("paid_at", "created_at"))
-                .filter(when__date__gte=since)
+    return months, months[0], None
+
+
+def _between(queryset, field, lo, hi):
+    queryset = queryset.filter(**{f"{field}__gte": lo})
+    return queryset.filter(**{f"{field}__lte": hi}) if hi else queryset
+
+
+def company_cashflow(company, count=6, period=None):
+    """Confirmed payments received against approved expenses, month by month."""
+    months, lo, hi = _window(period, count)
+    payments = Payment.objects.filter(company=company, status="confirmed").annotate(when=Coalesce("paid_at", "created_at"))
+    payments = (_between(payments, "when__date", lo, hi)
                 .annotate(m=TruncMonth("when")).values_list("m").annotate(t=Sum("amount")).order_by("m"))
-    expenses = (Expense.objects.filter(company=company, status="approved", expense_date__gte=since)
-                .annotate(m=TruncMonth("expense_date")).values_list("m").annotate(t=Sum("amount")).order_by("m"))
+    expenses = _between(Expense.objects.filter(company=company, status="approved"), "expense_date", lo, hi)
+    expenses = expenses.annotate(m=TruncMonth("expense_date")).values_list("m").annotate(t=Sum("amount")).order_by("m")
     revenue = _by_month(payments, months)
     spent = _by_month(expenses, months)
     return {"labels": [month_label(m) for m in months], "revenue": revenue, "expenses": spent,
             "net": [round(r - e, 2) for r, e in zip(revenue, spent)]}
 
 
-def expense_by_category(expenses, top=6):
+def expense_by_category(expenses, top=6, period=None):
     """Approved spend per category for an Expense queryset (the biggest ``top``)."""
-    rows = (expenses.filter(status="approved").values_list("category__name")
-            .annotate(t=Sum("amount")).order_by("-t")[:top])
+    expenses = expenses.filter(status="approved")
+    if period is not None:
+        expenses = _between(expenses, "expense_date", period.start, period.end)
+    rows = expenses.values_list("category__name").annotate(t=Sum("amount")).order_by("-t")[:top]
     return {"labels": [name or "Uncategorised" for name, _ in rows], "values": [_num(t) for _, t in rows]}
 
 
-def budget_usage(projects, top=6):
-    """Budget against approved spend for the largest projects in a Project queryset."""
+def budget_usage(projects, top=6, period=None):
+    """Budget against approved spend for the largest projects in a Project queryset.
+
+    With a ``period`` the spend is only what was approved inside that period."""
     rows = []
     for project in projects.order_by("-budget")[:top]:
-        spent = Expense.objects.filter(project=project, status="approved").aggregate(t=Sum("amount"))["t"]
-        rows.append((project.name, _num(project.budget), _num(spent)))
+        spent_qs = Expense.objects.filter(project=project, status="approved")
+        if period is not None:
+            spent_qs = _between(spent_qs, "expense_date", period.start, period.end)
+        rows.append((project.name, _num(project.budget), _num(spent_qs.aggregate(t=Sum("amount"))["t"])))
     return {"labels": [r[0] for r in rows], "budget": [r[1] for r in rows], "spent": [r[2] for r in rows]}
 
 
-def hours_by_month(timesheets, count=6):
-    months = month_starts(count)
-    rows = (timesheets.filter(date__gte=months[0]).annotate(m=TruncMonth("date"))
+def hours_by_month(timesheets, count=6, period=None):
+    months, lo, hi = _window(period, count)
+    rows = (_between(timesheets, "date", lo, hi).annotate(m=TruncMonth("date"))
             .values_list("m").annotate(t=Sum("hours_worked")).order_by("m"))
     return {"labels": [month_label(m) for m in months], "hours": _by_month(rows, months)}
 
 
-def project_spend(project, count=6):
-    """Cumulative approved spend by month against the project's budget."""
-    months = month_starts(count)
-    before = Expense.objects.filter(project=project, status="approved", expense_date__lt=months[0]).aggregate(
+def project_spend(project, count=6, period=None):
+    """Cumulative approved spend by month against the project's budget.
+
+    Spend from before the first month is carried in, so the line is the running total since the project began."""
+    months, lo, hi = _window(period, count)
+    before = Expense.objects.filter(project=project, status="approved", expense_date__lt=lo).aggregate(
         t=Sum("amount"))["t"]
-    rows = (Expense.objects.filter(project=project, status="approved", expense_date__gte=months[0])
-            .annotate(m=TruncMonth("expense_date")).values_list("m").annotate(t=Sum("amount")).order_by("m"))
+    expenses = _between(Expense.objects.filter(project=project, status="approved"), "expense_date", lo, hi)
+    rows = expenses.annotate(m=TruncMonth("expense_date")).values_list("m").annotate(t=Sum("amount")).order_by("m")
     running, total = [], _num(before)
     for value in _by_month(rows, months):
         total += value
