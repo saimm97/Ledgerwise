@@ -1,15 +1,32 @@
 version: 2
 updates:
+  # Python packages: one grouped PR a month for minor and patch bumps (tests run once, not six times).
+  # Major bumps still come as their own PR so they get a proper look.
   - package-ecosystem: pip
     directory: "/"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      python-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # psycopg-binary must move together with psycopg; bump both by hand.
+      - dependency-name: psycopg-binary
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: monthly
+    ignore:
+      # The app targets Python 3.12. Move Python versions deliberately, in their own PR.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
