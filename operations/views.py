@@ -21,6 +21,7 @@ from Ledgerwise.mixins import (
     visible_projects,
 )
 
+from Ledgerwise.exports import FORMATS, col, export_response, id_col, requested_format
 from .forms import AssignmentForm, EmployeeProjectForm, ProjectWithClientForm
 from .models import Client, Company, EmployeeProject, Project
 
@@ -34,8 +35,26 @@ class CompanyProjectListView(SecureViewMixin, DetailView):
     def get_queryset(self):
         return Company.objects.filter(pk=self.request.user.company_id)
 
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if not fmt:
+            return super().get(request, *args, **kwargs)
+        self.object = self.get_object()
+        from .filters import filter_projects
+        rows, filters = filter_projects(visible_projects(request.user), request.GET)
+        for problem in filters.errors:
+            messages.warning(request, problem)
+        rows = rows.select_related("project_manager__user", "client").prefetch_related("employee_assignments")
+        who = lambda p: p.project_manager.user.get_full_name() or p.project_manager.user.email if p.project_manager else ""  # noqa: E731
+        return export_response(fmt, title=f"{self.object.name} projects", name="projects", params=request.GET, rows=rows, columns=[
+            id_col(), col("Project", "name"), col("Client", "client.name"), col("Status", "get_status_display"),
+            col("Project manager", who), col("Budget", "budget", "money"), col("Start date", "start_date", "date"),
+            col("End date", "end_date", "date"), col("People assigned", lambda p: len(p.employee_assignments.all()), "number"),
+            col("Registered", "created_at", "date")])
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["export_formats"] = FORMATS
         user = self.request.user
         from Ledgerwise.filtering import active_count, query_string
         from workforce.models import EmployeeProfile
@@ -69,10 +88,24 @@ class ProjectDetailView(SecureViewMixin, DetailView):
             "company", "project_manager__user", "client"
         )
 
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if not fmt:
+            return super().get(request, *args, **kwargs)
+        self.object = self.get_object()
+        context = self.get_context_data(object=self.object)
+        who = lambda a: a.employee.user.get_full_name() or a.employee.user.email  # noqa: E731
+        rows = [{"a": a, "hours": hours, "approved": approved} for a, hours, approved in context["assignments"]]
+        return export_response(fmt, title=f"{self.object.name}: team", name=f"team-{self.object.name}", params=request.GET, rows=rows, columns=[
+            col("ID", lambda r: r["a"].pk, "id"), col("Employee", lambda r: who(r["a"])), col("Designation", lambda r: r["a"].employee.job_title),
+            col("Role in project", lambda r: r["a"].role_in_project), col("Hours logged", lambda r: r["hours"], "number"),
+            col("Approved hours", lambda r: r["approved"], "number")])
+
     def get_context_data(self, **kwargs):
         from workforce.models import Timesheet
 
         context = super().get_context_data(**kwargs)
+        context["export_formats"] = FORMATS
         project = self.object
         user = self.request.user
 
@@ -170,8 +203,20 @@ class AssignmentsView(SecureViewMixin, TemplateView):
     template_name = "operations/assignments.html"
     required_perm = ASSIGN_EMPLOYEES_PERM
 
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if not fmt:
+            return super().get(request, *args, **kwargs)
+        projects = self.get_context_data()["projects"]
+        rows = [a for project in projects for a in project.employee_assignments.all()]
+        who = lambda a: a.employee.user.get_full_name() or a.employee.user.email  # noqa: E731
+        return export_response(fmt, title="Project assignments", name="assignments", params=request.GET, rows=rows, columns=[
+            id_col(), col("Project", "project.name"), col("Project status", "project.status"), col("Employee", who),
+            col("Designation", "employee.job_title"), col("Role in project", "role_in_project")])
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["export_formats"] = FORMATS
         company = self.company
         context["form"] = kwargs.get("form") or AssignmentForm(company=company)
         from Ledgerwise.filtering import filter_bar

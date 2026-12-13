@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% block content %}
 <div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Payments for Invoice {{ invoice.invoice_no }}</h1></div></div></div>
 <div class="card mb-4"><dl class="kv card-body"><div><dt>Project</dt><dd>{{ invoice.project.name }}</dd></div><div><dt>Client</dt><dd>{{ invoice.project.client.name }}</dd></div><div><dt>Total Amount</dt><dd>{{ invoice.total_amount|floatformat:2 }} {{ invoice.currency }}</dd></div><div><dt>Amount Paid</dt><dd>{{ invoice.amount_paid|floatformat:2 }} {{ invoice.currency }}</dd></div><div><dt>Balance Due</dt><dd>{{ invoice.balance_due|floatformat:2 }} {{ invoice.currency }}</dd></div></dl></div>
@@ -9,6 +10,7 @@
 <div class="card mb-4"><table class="table">
   <thead>
     <tr>
+      <th>ID</th>
       <th>Payment Amount</th>
       <th>Status</th>
       <th>Payment Method</th>
@@ -21,6 +23,7 @@
   <tbody>
     {% for payment in payments %}
     <tr>
+      <td class="id-cell" title="{{ payment.pk }}">{{ payment.pk|short_id }}</td>
       <td>{{ payment.amount|floatformat:2 }} {{ payment.currency }}</td>
       <td>{{ payment.get_status_display }}</td>
       <td>{{ payment.get_payment_method_display }}</td>
@@ -34,7 +37,7 @@
     </tr>
     {% empty %}
     <tr>
-      <td colspan="7">No payments recorded yet.</td>
+      <td colspan="8">No payments recorded yet.</td>
     </tr>
     {% endfor %}
   </tbody>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ledgerwise_ui %}
 {% load static %}
 
 {% block title %}Reports{% endblock %}
@@ -50,19 +51,21 @@
   <div class="table-wrapper">
     <table>
       <thead>
-        <tr><th>No</th><th>Client</th><th style="text-align:right;">Amount</th><th>Status</th><th>Date</th></tr>
+        <tr><th>ID</th>
+      <th>No</th><th>Client</th><th style="text-align:right;">Amount</th><th>Status</th><th>Date</th></tr>
       </thead>
       <tbody>
         {% for inv in recent_invoices %}
         <tr>
-          <td style="font-weight:600;">{{ inv.number }}</td>
+          <td class="id-cell" title="{{ inv.pk }}">{{ inv.pk|short_id }}</td>
+      <td style="font-weight:600;">{{ inv.number }}</td>
           <td>{{ inv.client_name }}</td>
           <td class="num" style="text-align:right;font-weight:600;">{{ inv.amount|default:0|floatformat:2 }}</td>
           <td><span class="badge badge-status" data-status="{{ inv.status|lower }}">{{ inv.status }}</span></td>
           <td class="td-muted">{{ inv.issue_date }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-center text-muted" style="padding:32px;">No invoices yet.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted" style="padding:32px;">No invoices yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
