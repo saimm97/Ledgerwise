@@ -27,9 +27,11 @@ _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 class Column:
     header: str
     getter: Union[str, Callable[[Any], Any]]
-    kind: str = "text"          # text, id, date, money, number, bool
+    kind: str = "text"          # text, serial, date, money, number, bool
 
-    def value(self, obj):
+    def value(self, obj, number=None):
+        if self.kind == "serial":
+            return number
         if callable(self.getter):
             return self.getter(obj)
         value = obj
@@ -46,13 +48,12 @@ def col(header, getter, kind="text"):
     return Column(header, getter, kind)
 
 
-def id_col():
-    """The leading ID column: the full id in CSV and Excel, the short form in the PDF."""
-    return Column("ID", "pk", "id")
+def serial_col():
+    """The leading serial-number column: 1, 2, 3 ... down the exported rows."""
+    return Column("S.No", "pk", "serial")
 
 
-def short_id(value):
-    return str(value).replace("-", "")[:8].upper() if value else ""
+id_col = serial_col  # the old name; kept until every caller has moved over, then removed
 
 
 def safe_text(value):
@@ -60,12 +61,10 @@ def safe_text(value):
     return "'" + text if text.startswith(_FORMULA_START) else text
 
 
-def _plain(column, value, *, pdf=False):
+def _plain(column, value):
     """A value as plain text for CSV and PDF."""
     if value is None:
         return ""
-    if column.kind == "id":
-        return short_id(value) if pdf else str(value)
     if isinstance(value, bool):
         return "Yes" if value else "No"
     if isinstance(value, datetime):
@@ -93,8 +92,8 @@ def _csv(columns, rows, filename):
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([c.header for c in columns])
-    for row in rows:
-        writer.writerow([safe_text(_plain(c, c.value(row))) for c in columns])
+    for number, row in enumerate(rows, start=1):
+        writer.writerow([safe_text(_plain(c, c.value(row, number))) for c in columns])
     # utf-8 with a BOM so Excel opens names and symbols correctly.
     response = HttpResponse(("﻿" + buffer.getvalue()).encode("utf-8"), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
@@ -115,20 +114,16 @@ def _xlsx(columns, rows, filename, title):
         cell.fill = PatternFill("solid", fgColor="1E293B")
         cell.alignment = Alignment(vertical="center")
     widths = [len(c.header) + 2 for c in columns]
-    for row in rows:
+    for number, row in enumerate(rows, start=1):
         out = []
         for index, column in enumerate(columns):
-            value = column.value(row)
-            if column.kind == "id":
-                value = str(value) if value is not None else ""
-            elif isinstance(value, datetime):
+            value = column.value(row, number)
+            if isinstance(value, datetime):
                 value = timezone.make_naive(value) if timezone.is_aware(value) else value
             elif isinstance(value, (Decimal, date, bool, int, float)) or value is None:
                 pass
             else:
                 value = safe_text(value)
-            if isinstance(value, str) and column.kind == "id":
-                pass
             out.append(value)
             widths[index] = max(widths[index], min(len(str(value if value is not None else "")) + 2, 48))
         sheet.append(out)
@@ -153,7 +148,7 @@ def _xlsx(columns, rows, filename, title):
 def _pdf(columns, rows, filename, title, params, truncated):
     from weasyprint import HTML
 
-    body = [[_plain(c, c.value(r), pdf=True) for c in columns] for r in rows]
+    body = [[_plain(c, c.value(r, n)) for c in columns] for n, r in enumerate(rows, start=1)]
     html = render_to_string("exports/table.html", {
         "title": title, "headers": [c.header for c in columns], "right": [c.kind in ("money", "number") for c in columns],
         "rows": body, "count": len(body), "filters": _filter_summary(params), "generated": timezone.localtime(),

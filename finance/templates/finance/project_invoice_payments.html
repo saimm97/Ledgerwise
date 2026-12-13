@@ -10,7 +10,7 @@
 <div class="card mb-4"><table class="table">
   <thead>
     <tr>
-      <th>ID</th>
+      <th>S.No</th>
       <th>Payment Amount</th>
       <th>Status</th>
       <th>Payment Method</th>
@@ -23,7 +23,7 @@
   <tbody>
     {% for payment in payments %}
     <tr>
-      <td class="id-cell" title="{{ payment.pk }}">{{ payment.pk|short_id }}</td>
+      <td class="id-cell">{% serial forloop %}</td>
       <td>{{ payment.amount|floatformat:2 }} {{ payment.currency }}</td>
       <td>{{ payment.get_status_display }}</td>
       <td>{{ payment.get_payment_method_display }}</td>

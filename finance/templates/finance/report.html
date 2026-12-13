@@ -51,13 +51,13 @@
   <div class="table-wrapper">
     <table>
       <thead>
-        <tr><th>ID</th>
+        <tr><th>S.No</th>
       <th>No</th><th>Client</th><th style="text-align:right;">Amount</th><th>Status</th><th>Date</th></tr>
       </thead>
       <tbody>
         {% for inv in recent_invoices %}
         <tr>
-          <td class="id-cell" title="{{ inv.pk }}">{{ inv.pk|short_id }}</td>
+          <td class="id-cell">{% serial forloop %}</td>
       <td style="font-weight:600;">{{ inv.number }}</td>
           <td>{{ inv.client_name }}</td>
           <td class="num" style="text-align:right;font-weight:600;">{{ inv.amount|default:0|floatformat:2 }}</td>
