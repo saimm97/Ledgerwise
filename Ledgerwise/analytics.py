@@ -15,7 +15,7 @@ from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
 from finance.models import Expense, MonthlyTarget, Payment, Overhead, OverheadCategory, ProjectPaymentInvoice, ShortfallAlert, ShortfallStatus
-from workforce.models import PayrollItem, Timesheet
+from workforce.models import EmployeeProfile, PayrollItem, Timesheet
 
 MAX_MONTHS = 36   # a chart with more bars than this is unreadable; longer ranges show the latest 36 months
 
@@ -401,3 +401,81 @@ def overhead_by_category(company, period=None):
     rows = qs.values_list("category").annotate(t=Sum("amount")).order_by("-t")
     names = dict(OverheadCategory.choices)
     return {"labels": [str(names.get(c, c)).split(" (")[0] for c, _ in rows], "values": [_num(t) for _, t in rows]}
+
+
+STANDARD_MONTHLY_HOURS = 160   # turns a monthly salary into a cost per hour for people on a fixed salary
+
+
+def hourly_cost(person):
+    """What an hour of this person's time costs the company (hourly rate, or monthly salary over 160 hours)."""
+    if person["salary_type"] == "hourly":
+        return Decimal(person["hourly_rate"] or 0)
+    return Decimal(person["base_salary"] or 0) / STANDARD_MONTHLY_HOURS
+
+
+def project_margins(company, period):
+    """Per project, for a period: invoiced, landed, approved expenses, labour and the margin left.
+
+    This is a contribution margin: company costs (rent, software, tax) are not shared out between projects.
+    Labour is approved hours times the person's cost per hour. Money is in the company currency only."""
+    from operations.models import Project
+    currency = company.currency
+    lo, hi = period.start, period.end
+    invoiced = dict(_between(ProjectPaymentInvoice.objects.filter(company=company, currency=currency).exclude(status="draft"),
+                             "issue_date", lo, hi).values_list("project_id").annotate(t=Sum("total_amount")).order_by())
+    paid = Payment.objects.filter(company=company, currency=currency, status="confirmed", invoice__isnull=False)
+    paid = paid.annotate(when=Coalesce("paid_at", "created_at")).filter(when__date__range=(lo, hi))
+    landed = dict(paid.values_list("invoice__project_id").annotate(t=Sum("amount")).order_by())
+    spent = dict(_between(Expense.objects.filter(company=company, status="approved", project__isnull=False),
+                          "expense_date", lo, hi).values_list("project_id").annotate(t=Sum("amount")).order_by())
+    hours = (_between(Timesheet.objects.filter(project__company=company, status="approved"), "date", lo, hi)
+             .values_list("project_id", "employee_id").annotate(t=Sum("hours_worked")).order_by())
+    people = {p["id"]: p for p in EmployeeProfile.objects.filter(company=company)
+              .values("id", "salary_type", "hourly_rate", "base_salary")}
+    labour, labour_hours = {}, {}
+    for project_id, employee_id, total in hours:
+        labour[project_id] = labour.get(project_id, Decimal("0")) + total * hourly_cost(people[employee_id])
+        labour_hours[project_id] = labour_hours.get(project_id, Decimal("0")) + total
+    rows = []
+    for project in Project.objects.filter(company=company).select_related("client"):
+        pid = project.pk
+        if not any(pid in d for d in (invoiced, landed, spent, labour)):
+            continue
+        rows.append(_margin_row(project.name, project.client.name if project.client_id else "", project.client_id,
+                                invoiced.get(pid, 0), landed.get(pid, 0), spent.get(pid, 0), labour.get(pid, 0), labour_hours.get(pid, 0)))
+    rows.sort(key=lambda r: r["profit"], reverse=True)
+    return rows
+
+
+def _margin_row(name, client, client_id, invoiced, landed, expenses, labour, hours):
+    invoiced, landed, expenses, labour = (round(_num(v), 2) for v in (invoiced, landed, expenses, labour))
+    costs = round(expenses + labour, 2)
+    profit = round(invoiced - costs, 2)
+    return {"name": name, "client": client, "client_id": client_id, "invoiced": invoiced, "landed": landed, "expenses": expenses,
+            "labour": labour, "hours": round(_num(hours), 1), "costs": costs, "profit": profit,
+            "margin": round(profit / invoiced * 100, 1) if invoiced else None}
+
+
+def client_margins(company, period):
+    """The same numbers added up per client."""
+    grouped = {}
+    for r in project_margins(company, period):
+        g = grouped.setdefault(r["client_id"], {"name": r["client"] or "No client", "projects": 0, "invoiced": 0, "landed": 0,
+                                                "expenses": 0, "labour": 0, "hours": 0})
+        g["projects"] += 1
+        for key in ("invoiced", "landed", "expenses", "labour", "hours"):
+            g[key] += r[key]
+    rows = []
+    for g in grouped.values():
+        row = _margin_row(g["name"], "", None, g["invoiced"], g["landed"], g["expenses"], g["labour"], g["hours"])
+        row["projects"] = g["projects"]
+        rows.append(row)
+    rows.sort(key=lambda r: r["profit"], reverse=True)
+    return rows
+
+
+def margin_totals(rows):
+    keys = ("invoiced", "landed", "expenses", "labour", "hours", "costs", "profit")
+    total = {k: round(sum(r[k] for r in rows), 2) for k in keys}
+    total["margin"] = round(total["profit"] / total["invoiced"] * 100, 1) if total["invoiced"] else None
+    return total

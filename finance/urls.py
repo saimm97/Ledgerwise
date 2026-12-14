@@ -66,6 +66,8 @@ urlpatterns = [
     path("overheads/<uuid:pk>/paid/", views.OverheadMarkPaidView.as_view(), name="overhead-paid"),
     path("overheads/<uuid:pk>/delete/", views.OverheadDeleteView.as_view(), name="overhead-delete"),
     path("margins/", views.MarginReportView.as_view(), name="margin-report"),
+    path("margins/projects/", views.MarginGroupView.as_view(), name="margin-projects"),
+    path("margins/clients/", views.ClientMarginView.as_view(), name="margin-clients"),
     # administrators: edit and delete
     path("expenses/<uuid:pk>/edit/", views.ExpenseUpdateView.as_view(), name="expense-edit"),
     path("expenses/<uuid:pk>/delete/", views.ExpenseDeleteView.as_view(), name="expense-delete"),

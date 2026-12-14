@@ -6,6 +6,8 @@
   <p class="page-subtitle">What was invoiced against everything it cost, month by month ({{ currency }}). Costs are project expenses, staff expense claims, company costs and payroll. Margin is measured on invoiced; landed is the cash actually received.</p></div>
   <div class="page-actions">{% include "partials/export_menu.html" %}</div></div></div>
 
+<p class="mb-3"><a href="{% url 'margin-report' %}" class="btn btn-sm btn-secondary">By month</a> <a href="{% url 'margin-projects' %}" class="btn btn-sm btn-ghost">By project</a> <a href="{% url 'margin-clients' %}" class="btn btn-sm btn-ghost">By client</a></p>
+
 {% include "partials/period_filter.html" %}
 
 <div class="grid grid-4 mb-4">

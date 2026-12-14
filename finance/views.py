@@ -1169,3 +1169,46 @@ class MarginReportView(SecureViewMixin, TemplateView):
         context.update(export_formats=FORMATS, margins=margins, period=period, period_presets=analytics.PRESETS,
                        period_form=analytics.filter_values(period, self.request.GET), currency=self.request.user.company.currency)
         return context
+
+
+class MarginGroupView(SecureViewMixin, TemplateView):
+    """Margin per project or per client for a period. Finance managers only, because labour cost comes from pay rates."""
+    template_name = "finance/margin_groups.html"
+    required_perm = FINANCE_MANAGER_PERM
+    group = "project"
+
+    def rows(self, request):
+        from Ledgerwise import analytics
+        period = analytics.resolve_period(request.GET, default="12m")
+        build = analytics.project_margins if self.group == "project" else analytics.client_margins
+        return period, build(request.user.company, period)
+
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if not fmt:
+            return super().get(request, *args, **kwargs)
+        from Ledgerwise import analytics
+        period, rows = self.rows(request)
+        rows = rows + [dict(analytics.margin_totals(rows), name="Total", client="", projects=sum(r.get("projects", 0) for r in rows))]
+        columns = [col("Project" if self.group == "project" else "Client", lambda r: r["name"])]
+        columns += [col("Client", lambda r: r["client"])] if self.group == "project" else [col("Projects", lambda r: r["projects"], "number")]
+        columns += [col(title, (lambda key: lambda r: r[key])(key), "number") for title, key in (
+            ("Invoiced", "invoiced"), ("Landed", "landed"), ("Expenses", "expenses"), ("Labour", "labour"), ("Hours", "hours"),
+            ("All costs", "costs"), ("Profit", "profit"), ("Margin %", "margin"))]
+        return export_response(fmt, title=f"Margin by {self.group}", name=f"margin-by-{self.group}", params=request.GET,
+                               rows=rows, columns=columns)
+
+    def get_context_data(self, **kwargs):
+        from Ledgerwise import analytics
+        context = super().get_context_data(**kwargs)
+        period, rows = self.rows(self.request)
+        for problem in period.errors:
+            messages.warning(self.request, problem)
+        context.update(rows=rows, totals=analytics.margin_totals(rows), group=self.group, period=period, export_formats=FORMATS,
+                       period_presets=analytics.PRESETS, period_form=analytics.filter_values(period, self.request.GET),
+                       currency=self.request.user.company.currency)
+        return context
+
+
+class ClientMarginView(MarginGroupView):
+    group = "client"
