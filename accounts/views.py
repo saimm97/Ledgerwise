@@ -166,6 +166,7 @@ def _dashboard_charts(user, company, my_projects, period):
             "label": "this month" if period.is_default else period.label}
     if sees_money:
         data["cashflow"] = analytics.company_cashflow(company, period=period)
+        data["projection"] = analytics.month_projection(company)
         data["categories"] = analytics.expense_by_category(Expense.objects.filter(company=company), period=period)
         data["budget"] = analytics.budget_usage(company.projects.all(), period=period)
         kpis["revenue_month"] = pick(data["cashflow"]["revenue"])

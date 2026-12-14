@@ -40,6 +40,31 @@
 {% if company %}{% include "partials/period_filter.html" %}{% endif %}
 
 {% if charts.sees_money %}
+{% with proj=charts.projection %}
+<div class="card mb-4">
+  <div class="card-header"><div><p class="card-title">Month-end projection</p><p class="card-subtitle">{{ proj.month_label }}, {{ proj.days_left }} day{{ proj.days_left|pluralize }} left ({{ proj.currency }})</p></div></div>
+  <div class="grid grid-2" style="padding:0 20px 8px;">
+    <div>
+      <p class="kpi-label">Invoiced by month end</p>
+      <p class="kpi-value">{{ proj.invoiced.expected|floatformat:0 }}<small>{{ proj.currency }}</small></p>
+      <p class="kpi-sub">Low {{ proj.invoiced.low|floatformat:0 }} &middot; High {{ proj.invoiced.high|floatformat:0 }} &middot; Issued so far {{ proj.invoiced_so_far|floatformat:0 }}</p>
+    </div>
+    <div>
+      <p class="kpi-label">Landed (payments received) by month end</p>
+      <p class="kpi-value">{{ proj.landed.expected|floatformat:0 }}<small>{{ proj.currency }}</small></p>
+      <p class="kpi-sub">Low {{ proj.landed.low|floatformat:0 }} &middot; High {{ proj.landed.high|floatformat:0 }} &middot; Received so far {{ proj.landed_so_far|floatformat:0 }}</p>
+    </div>
+  </div>
+  <p class="card-subtitle" style="padding:0 20px 16px;">
+    Still to collect: {{ proj.due_this_month|floatformat:0 }} due this month, {{ proj.overdue_balance|floatformat:0 }} already overdue.
+    {% if proj.has_history %}Invoicing estimate uses your last {{ proj.history_months }} full month{{ proj.history_months|pluralize }}.{% else %}Not enough invoice history yet, so the invoiced figure is only what has been issued.{% endif %}
+    {% for o in proj.other_currencies %}Also issued in {{ o.currency }}: {{ o.issued|floatformat:0 }} (not converted).{% endfor %}
+  </p>
+</div>
+{% endwith %}
+{% endif %}
+
+{% if charts.sees_money %}
 <div class="grid grid-4 mb-4">
   <div class="kpi"><p class="kpi-label">Revenue {{ kpis.label }}</p><p class="kpi-value">{{ kpis.revenue_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Confirmed payments</p></div>
   <div class="kpi accent-amber"><p class="kpi-label">Expenses {{ kpis.label }}</p><p class="kpi-value">{{ kpis.expenses_month|floatformat:0 }}<small>{{ company.currency }}</small></p><p class="kpi-sub">Approved only</p></div>

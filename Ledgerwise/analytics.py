@@ -10,11 +10,11 @@ import datetime
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
-from finance.models import Expense, Payment
+from finance.models import Expense, Payment, ProjectPaymentInvoice
 from workforce.models import Timesheet
 
 MAX_MONTHS = 36   # a chart with more bars than this is unreadable; longer ranges show the latest 36 months
@@ -262,3 +262,66 @@ def weekly_hours(employee, weeks=8, today=None):
         if monday in totals:
             totals[monday] += ts.hours_worked
     return {"labels": [s.strftime("%d %b") for s in starts], "hours": [_num(totals[s]) for s in starts]}
+
+
+# --- Month-end projection ---------------------------------------------------------------------
+# How much of an unpaid invoice we expect to receive before the month ends: (low, expected, high).
+COLLECT_DUE_THIS_MONTH = (Decimal("0.5"), Decimal("0.8"), Decimal("1.0"))
+COLLECT_OVERDUE = (Decimal("0"), Decimal("0.2"), Decimal("0.4"))
+HISTORY_MONTHS = 3   # full months used as the run rate for what is still to be invoiced
+
+
+def _range(low, expected, high):
+    return {"low": round(_num(low), 2), "expected": round(_num(expected), 2), "high": round(_num(high), 2)}
+
+
+def month_projection(company, today=None):
+    """Where this month is likely to end, in the company's own currency.
+
+    Invoiced: what has been issued this month, or the run rate of the last full months if that is more.
+    Landed: payments already received this month, plus a share of what is still owed and due or late.
+    Invoices in other currencies are not converted; they are listed separately so nothing is hidden."""
+    today = today or timezone.localdate()
+    start, end = today.replace(day=1), _month_end(today)
+    currency = company.currency
+    issued_qs = ProjectPaymentInvoice.objects.filter(company=company).exclude(status="draft")
+    mine = issued_qs.filter(currency=currency)
+
+    issued = mine.filter(issue_date__range=(start, end)).aggregate(t=Sum("total_amount"))["t"] or Decimal("0")
+
+    first = mine.order_by("issue_date").values_list("issue_date", flat=True).first()
+    months = [m for m in (_add_months(start, -n) for n in range(HISTORY_MONTHS, 0, -1)) if first and m >= first.replace(day=1)]
+    history = []
+    if months:
+        rows = (mine.filter(issue_date__gte=months[0], issue_date__lt=start).annotate(m=TruncMonth("issue_date"))
+                .values_list("m").annotate(t=Sum("total_amount")).order_by("m"))
+        history = _by_month(rows, months)
+    if history:
+        typical = [Decimal(str(h)) for h in (min(history), sum(history) / len(history), max(history))]
+        invoiced = [max(issued, t) for t in typical]
+    else:
+        invoiced = [issued] * 3
+
+    landed = (Payment.objects.filter(company=company, status="confirmed", currency=currency)
+              .annotate(when=Coalesce("paid_at", "created_at")).filter(when__date__range=(start, end))
+              .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+    unpaid = mine.annotate(paid=Coalesce(Sum("payments__amount", filter=Q(payments__status="confirmed")), Decimal("0")))
+    due_now = overdue = Decimal("0")
+    for inv in unpaid.filter(due_date__lte=end):
+        balance = max(inv.total_amount - inv.paid, Decimal("0"))
+        if inv.due_date < today:
+            overdue += balance
+        else:
+            due_now += balance
+    landed_range = [landed + due_now * a + overdue * b for a, b in zip(COLLECT_DUE_THIS_MONTH, COLLECT_OVERDUE)]
+
+    others = (issued_qs.exclude(currency=currency).filter(issue_date__range=(start, end))
+              .values_list("currency").annotate(t=Sum("total_amount")).order_by("currency"))
+    return {
+        "currency": currency, "month_label": today.strftime("%B %Y"), "days_left": (end - today).days,
+        "has_history": bool(history), "history_months": len(history),
+        "invoiced": _range(*invoiced), "invoiced_so_far": _num(issued),
+        "landed": _range(*landed_range), "landed_so_far": _num(landed),
+        "due_this_month": _num(due_now), "overdue_balance": _num(overdue),
+        "other_currencies": [{"currency": c, "issued": _num(t)} for c, t in others],
+    }
