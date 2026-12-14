@@ -53,8 +53,6 @@ def serial_col():
     return Column("S.No", "pk", "serial")
 
 
-id_col = serial_col  # the old name; kept until every caller has moved over, then removed
-
 
 def safe_text(value):
     text = "" if value is None else str(value)
