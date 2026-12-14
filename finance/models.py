@@ -282,6 +282,10 @@ class ProjectPaymentInvoice(models.Model):
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     invoice_sent = models.BooleanField(default=False)
+    payment_account = models.ForeignKey(
+        "finance.PaymentAccount", on_delete=models.PROTECT, null=True, blank=True, related_name="invoices",
+        help_text="The account the client pays into. It is shown on the invoice sent to the client.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -290,6 +294,8 @@ class ProjectPaymentInvoice(models.Model):
     def clean(self):
         if self.project_id and self.company_id and self.project.company_id != self.company_id:
             raise ValidationError("Project must belong to the same company.")
+        if self.payment_account_id and self.company_id and self.payment_account.company_id != self.company_id:
+            raise ValidationError({"payment_account": "Choose one of your company's payment accounts."})
         if self.amount is not None and self.amount <= 0:
             raise ValidationError({"amount": "Amount must be greater than zero."})
         if self.issue_date and self.due_date and self.issue_date > self.due_date:
@@ -388,6 +394,10 @@ class Payment(models.Model):
     paid_at = models.DateTimeField(null=True, blank=True)
     payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices,default=PaymentMethod.CASH )
     transaction_ref = models.CharField(max_length=100, blank=True)
+    payment_account = models.ForeignKey(
+        "finance.PaymentAccount", on_delete=models.PROTECT, null=True, blank=True, related_name="payments",
+        help_text="The account the money landed in.",
+    )
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="received_payments")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -395,6 +405,8 @@ class Payment(models.Model):
     def clean(self):
      if self.amount is not None and self.amount <= 0:
         raise ValidationError({"amount": "Payment amount must be greater than zero."})
+     if self.payment_account_id and self.company_id and self.payment_account.company_id != self.company_id:
+        raise ValidationError({"payment_account": "Choose one of your company's payment accounts."})
 
      if not self.invoice:
         return
@@ -413,9 +425,54 @@ class Payment(models.Model):
         if self.invoice_id:
             # A payment is always in the currency its invoice was issued in.
             self.currency = self.invoice.currency
+            if not self.payment_account_id and self.invoice.payment_account_id:
+                self.payment_account_id = self.invoice.payment_account_id   # it lands where the invoice said
         self.full_clean()
         super().save(*args, **kwargs)
         self.invoice.update_payment_status()
 
     def __str__(self):
         return f"{self.invoice.invoice_no} - {self.amount} ({self.status})"
+
+
+class PaymentMode(models.TextChoices):
+    LOCAL_BANK = "local_bank", "Local bank (Pakistan)"
+    PAYONEER = "payoneer", "Payoneer"
+    WISE = "wise", "Wise"
+    US_BANK = "us_bank", "US bank transfer"
+    PAYPAL = "paypal", "PayPal"
+    OTHER = "other", "Other"
+
+
+class PaymentAccount(models.Model):
+    """An account the company is paid into: a bank account, a Payoneer or Wise profile and so on.
+
+    A client invoice names the account the client should pay, and a payment records the account the money
+    landed in, so "invoiced" and "landed" can be followed per account."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="payment_accounts")
+    name = models.CharField(max_length=100, help_text="A short name you will recognise, such as 'Wise USD' or 'HBL Lahore'.")
+    mode = models.CharField(max_length=20, choices=PaymentMode.choices, default=PaymentMode.LOCAL_BANK)
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default="USD")
+    bank_name = models.CharField(max_length=120, blank=True)
+    account_title = models.CharField(max_length=120, blank=True, help_text="The name the account is held in.")
+    account_number = models.CharField(max_length=64, blank=True, help_text="Account number or IBAN.")
+    routing_code = models.CharField(max_length=64, blank=True, help_text="SWIFT/BIC, routing number or sort code.")
+    notes = models.TextField(blank=True, help_text="Anything the client needs, such as a reference to quote.")
+    is_active = models.BooleanField(default=True, help_text="Untick to stop offering this account on new invoices.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["company", "name"], name="unique_payment_account_name_per_company")]
+
+    @property
+    def masked_number(self):
+        """The account number with all but the last four characters hidden."""
+        number = (self.account_number or "").replace(" ", "")
+        if len(number) <= 4:
+            return "****" if number else ""
+        return "*" * (len(number) - 4) + number[-4:]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_mode_display()}, {self.currency})"

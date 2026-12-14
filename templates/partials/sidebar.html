@@ -44,6 +44,12 @@
         Client billing
       </a>
     </div>
+    <div class="nav-item">
+      <a href="{% url 'payment-account-list' %}" class="nav-link{% if u == "payment-account-list" or u == "payment-account-add" or u == "payment-account-edit" %} active{% endif %}"{% if u == "payment-account-list" or u == "payment-account-add" or u == "payment-account-edit" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
+        Payment accounts
+      </a>
+    </div>
 {% endif %}
 
     <div class="nav-item">

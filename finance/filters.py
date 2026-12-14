@@ -10,7 +10,7 @@ from django.utils import timezone
 from Ledgerwise.filtering import Filters
 
 from .currencies import CURRENCY_CODES
-from .models import ExpenseStatus, InvoiceStatus, PaymentMethod, PaymentStatus
+from .models import ExpenseStatus, InvoiceStatus, PaymentMethod, PaymentMode, PaymentStatus
 
 ZERO = Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
 
@@ -241,3 +241,21 @@ def filter_company_invoices(queryset, params):
         if high is not None:
             queryset = queryset.filter(total_amount__lte=high)
     return queryset.order_by("-issue_date", "-created_at"), f
+
+
+def filter_payment_accounts(queryset, params):
+    """The payment accounts list: search, mode, currency, active or not."""
+    f = Filters(params)
+    q = f.text("q")
+    if q:
+        queryset = queryset.filter(Q(name__icontains=q) | Q(bank_name__icontains=q) | Q(account_title__icontains=q))
+    mode = f.choice("mode", set(PaymentMode.values))
+    if mode:
+        queryset = queryset.filter(mode=mode)
+    currency = f.choice("currency", set(CURRENCY_CODES))
+    if currency:
+        queryset = queryset.filter(currency=currency)
+    active = f.choice("active", {"yes", "no"})
+    if active:
+        queryset = queryset.filter(is_active=(active == "yes"))
+    return queryset.order_by("name"), f

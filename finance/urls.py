@@ -50,6 +50,10 @@ urlpatterns = [
         views.project_invoice_payments,
         name="project-invoice-payments"
     ),
+    path("payment-accounts/", views.PaymentAccountListView.as_view(), name="payment-account-list"),
+    path("payment-accounts/add/", views.PaymentAccountCreateView.as_view(), name="payment-account-add"),
+    path("payment-accounts/<uuid:pk>/edit/", views.PaymentAccountUpdateView.as_view(), name="payment-account-edit"),
+    path("payment-accounts/<uuid:pk>/delete/", views.PaymentAccountDeleteView.as_view(), name="payment-account-delete"),
     # administrators: edit and delete
     path("expenses/<uuid:pk>/edit/", views.ExpenseUpdateView.as_view(), name="expense-edit"),
     path("expenses/<uuid:pk>/delete/", views.ExpenseDeleteView.as_view(), name="expense-delete"),

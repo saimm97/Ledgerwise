@@ -1,7 +1,8 @@
 from decimal import Decimal
 
 from django import forms
-from .models import Expense, PaymentMethod, ProjectPaymentInvoice
+from django.db.models import Q
+from .models import Expense, PaymentAccount, PaymentMethod, ProjectPaymentInvoice
 from operations.models import Project
 from django.utils import timezone
 from .models import Invoice, Payment, PaymentStatus
@@ -116,7 +117,7 @@ class ClientBillingInvoiceForm(forms.ModelForm):
 class ProjectPaymentInvoiceForm(forms.ModelForm):
     class Meta:
         model = ProjectPaymentInvoice
-        fields = ["project", "amount", "currency", "description", "tax_percentage", "discount_amount", "due_date"]
+        fields = ["project", "amount", "currency", "payment_account", "description", "tax_percentage", "discount_amount", "due_date"]
         widgets = {
             "due_date": forms.DateInput(attrs={"type": "date"}),
         }
@@ -126,6 +127,11 @@ class ProjectPaymentInvoiceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["project"].queryset = Project.objects.filter(company_id=user.company_id)
         self.instance.company_id = user.company_id
+        # Only this company's accounts, and only active ones (an inactive one stays if the invoice already uses it).
+        accounts = PaymentAccount.objects.filter(company_id=user.company_id)
+        keep = self.instance.payment_account_id
+        self.fields["payment_account"].queryset = accounts.filter(Q(is_active=True) | Q(pk=keep)) if keep else accounts.filter(is_active=True)
+        self.fields["payment_account"].empty_label = "Not chosen yet"
         company_currency = getattr(getattr(user, "company", None), "currency", "") or "USD"
         if not self.instance.pk and company_currency in dict(self.fields["currency"].choices):
             self.fields["currency"].initial = company_currency
@@ -150,7 +156,7 @@ class ProjectPaymentInvoiceForm(forms.ModelForm):
 class PaymentForm(forms.ModelForm):
     class Meta:
         model = Payment
-        fields = ["amount", "payment_method", "status", "transaction_ref", "paid_at"]
+        fields = ["amount", "payment_method", "payment_account", "status", "transaction_ref", "paid_at"]
         widgets = {
             "status": forms.Select(choices=PaymentStatus.choices),
             "payment_method": forms.Select(choices=PaymentMethod.choices),
@@ -162,3 +168,26 @@ class PaymentForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.instance.invoice = self.invoice
         self.instance.company_id = self.invoice.company_id
+        accounts = PaymentAccount.objects.filter(company_id=self.invoice.company_id)
+        keep = self.instance.payment_account_id
+        self.fields["payment_account"].queryset = accounts.filter(Q(is_active=True) | Q(pk=keep)) if keep else accounts.filter(is_active=True)
+        self.fields["payment_account"].empty_label = "Same as the invoice" if self.invoice.payment_account_id else "Not chosen"
+
+
+class PaymentAccountForm(forms.ModelForm):
+    class Meta:
+        model = PaymentAccount
+        fields = ["name", "mode", "currency", "bank_name", "account_title", "account_number", "routing_code", "notes", "is_active"]
+        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        company_id = kwargs.pop("company_id")
+        super().__init__(*args, **kwargs)
+        self.instance.company_id = company_id
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        taken = PaymentAccount.objects.filter(company_id=self.instance.company_id, name__iexact=name).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError("You already have an account with this name.")
+        return name

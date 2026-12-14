@@ -58,7 +58,7 @@
     <tr>
       <td class="id-cell">{% serial forloop %}</td>
       <td class="nowrap">{{ invoice.invoice_no }}</td>
-      <td><span class="cell-main">{{ invoice.project.name }}</span><span class="cell-sub">{{ invoice.project.client.name|default:"-" }}</span></td>
+      <td><span class="cell-main">{{ invoice.project.name }}</span><span class="cell-sub">{{ invoice.project.client.name|default:"-" }}</span>{% if invoice.payment_account %}<span class="cell-sub">Pay to: {{ invoice.payment_account.name }}</span>{% endif %}</td>
       <td class="nowrap">{{ invoice.issue_date|date:"d M Y" }}</td>
       <td class="nowrap">{{ invoice.due_date|date:"d M Y" }}</td>
       <td class="nowrap text-right">{{ invoice.currency }} {{ invoice.total_amount|floatformat:2 }}</td>
