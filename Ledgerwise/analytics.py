@@ -14,8 +14,8 @@ from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
-from finance.models import Expense, MonthlyTarget, Payment, ProjectPaymentInvoice, ShortfallAlert, ShortfallStatus
-from workforce.models import Timesheet
+from finance.models import Expense, MonthlyTarget, Payment, Overhead, OverheadCategory, ProjectPaymentInvoice, ShortfallAlert, ShortfallStatus
+from workforce.models import PayrollItem, Timesheet
 
 MAX_MONTHS = 36   # a chart with more bars than this is unreadable; longer ranges show the latest 36 months
 
@@ -358,3 +358,46 @@ SHORTFALL_TOLERANCE = Decimal("0.05")    # a shortfall of up to 5% of the target
 def month_is_closed(month, today=None):
     today = today or timezone.localdate()
     return today > _month_end(month) + datetime.timedelta(days=GRACE_DAYS)
+
+
+def _by_month_sum(queryset, field, amount, months):
+    rows = (queryset.annotate(m=TruncMonth(field)).values_list("m").annotate(t=Sum(amount)).order_by("m"))
+    return _by_month(rows, months)
+
+
+def monthly_margins(company, count=12, period=None):
+    """Month by month: invoiced against everything it cost, after company overheads and payroll.
+
+    Costs are counted in the month they belong to: project and staff expenses by expense date (approved only),
+    overheads by due date (paid or not), payroll by the end of the pay period (completed runs).
+    Margin is measured on what was invoiced; landed (cash received) is shown beside it."""
+    months, lo, hi = _window(period, count)
+    totals = monthly_totals(company, months)
+    approved = _between(Expense.objects.filter(company=company, status="approved"), "expense_date", lo, hi)
+    project_exp = _by_month_sum(approved.filter(project__isnull=False), "expense_date", "amount", months)
+    claims = _by_month_sum(approved.filter(project__isnull=True), "expense_date", "amount", months)
+    overheads = _by_month_sum(_between(Overhead.objects.filter(company=company), "due_date", lo, hi), "due_date", "amount", months)
+    payroll = _by_month_sum(_between(PayrollItem.objects.filter(payroll_run__company=company, payroll_run__status="completed"),
+                                     "payroll_run__period_end", lo, hi), "payroll_run__period_end", "gross_pay", months)
+    rows = []
+    for i, m in enumerate(months):
+        invoiced, landed = totals[m]["invoiced"], totals[m]["landed"]
+        costs = round(project_exp[i] + claims[i] + overheads[i] + payroll[i], 2)
+        profit = round(invoiced - costs, 2)
+        rows.append({"label": month_label(m), "invoiced": invoiced, "landed": landed, "project_expenses": project_exp[i],
+                     "staff_claims": claims[i], "overheads": overheads[i], "payroll": payroll[i], "costs": costs, "profit": profit,
+                     "margin": round(profit / invoiced * 100, 1) if invoiced else None})
+    keys = ("invoiced", "landed", "project_expenses", "staff_claims", "overheads", "payroll", "costs", "profit")
+    total = {k: round(sum(r[k] for r in rows), 2) for k in keys}
+    total["margin"] = round(total["profit"] / total["invoiced"] * 100, 1) if total["invoiced"] else None
+    return {"rows": rows, "total": total, "labels": [r["label"] for r in rows],
+            "invoiced": [r["invoiced"] for r in rows], "costs": [r["costs"] for r in rows], "profit": [r["profit"] for r in rows]}
+
+
+def overhead_by_category(company, period=None):
+    """Company running costs per category, by due date, for a doughnut chart."""
+    _, lo, hi = _window(period, 6)
+    qs = _between(Overhead.objects.filter(company=company), "due_date", lo, hi)
+    rows = qs.values_list("category").annotate(t=Sum("amount")).order_by("-t")
+    names = dict(OverheadCategory.choices)
+    return {"labels": [str(names.get(c, c)).split(" (")[0] for c, _ in rows], "values": [_num(t) for _, t in rows]}

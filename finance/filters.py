@@ -10,7 +10,7 @@ from django.utils import timezone
 from Ledgerwise.filtering import Filters
 
 from .currencies import CURRENCY_CODES
-from .models import ExpenseStatus, InvoiceStatus, PaymentMethod, PaymentMode, PaymentStatus
+from .models import ExpenseStatus, OverheadCategory, InvoiceStatus, PaymentMethod, PaymentMode, PaymentStatus
 
 ZERO = Value(0, output_field=DecimalField(max_digits=12, decimal_places=2))
 
@@ -259,3 +259,29 @@ def filter_payment_accounts(queryset, params):
     if active:
         queryset = queryset.filter(is_active=(active == "yes"))
     return queryset.order_by("name"), f
+
+
+def filter_overheads(queryset, params):
+    """The overheads list: search, category, status (due, overdue, paid) and a due-date range."""
+    f = Filters(params)
+    q = f.text("q")
+    if q:
+        queryset = queryset.filter(Q(title__icontains=q) | Q(notes__icontains=q))
+    category = f.choice("category", set(OverheadCategory.values))
+    if category:
+        queryset = queryset.filter(category=category)
+    status = f.choice("status", {"due", "overdue", "paid"})
+    today = timezone.localdate()
+    if status == "paid":
+        queryset = queryset.filter(status="paid")
+    elif status == "due":
+        queryset = queryset.filter(status="due", due_date__gte=today)
+    elif status == "overdue":
+        queryset = queryset.filter(status="due", due_date__lt=today)
+    start, end = f.date("due_from"), f.date("due_to")
+    if not f.date_range_error(start, end, "Due date"):
+        if start:
+            queryset = queryset.filter(due_date__gte=start)
+        if end:
+            queryset = queryset.filter(due_date__lte=end)
+    return queryset, f

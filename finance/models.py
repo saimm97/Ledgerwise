@@ -538,3 +538,95 @@ class ShortfallAlert(models.Model):
 
     def __str__(self):
         return f"{self.month:%B %Y}: {self.shortfall} {self.currency} short"
+
+
+class OverheadCategory(models.TextChoices):
+    TAX = "tax", "Tax"
+    RENT = "rent", "Rent and office"
+    EQUIPMENT = "equipment", "Laptops and equipment"
+    INTERNET = "internet", "Internet and utilities"
+    SOFTWARE = "software", "Software subscriptions"
+    CONTRACTORS = "contractors", "Contractors (employee salaries come from payroll)"
+    OTHER = "other", "Other"
+
+
+class OverheadRecurrence(models.TextChoices):
+    ONCE = "once", "One-off"
+    MONTHLY = "monthly", "Every month"
+    QUARTERLY = "quarterly", "Every 3 months"
+    YEARLY = "yearly", "Every year"
+
+
+class OverheadStatus(models.TextChoices):
+    DUE = "due", "Due"
+    PAID = "paid", "Paid"
+
+
+RECURRENCE_MONTHS = {"monthly": 1, "quarterly": 3, "yearly": 12}
+
+
+def add_months(day, months):
+    import calendar
+    index = day.year * 12 + day.month - 1 + months
+    year, month = index // 12, index % 12 + 1
+    return day.replace(year=year, month=month, day=min(day.day, calendar.monthrange(year, month)[1]))
+
+
+class Overhead(models.Model):
+    """A cost of running the company itself (rent, software, tax, equipment), not tied to one project.
+
+    Tax is tracked here too: the amount, the deadline (due date) and whether it is paid."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="overheads")
+    category = models.CharField(max_length=20, choices=OverheadCategory.choices)
+    title = models.CharField(max_length=150)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, blank=True, help_text="The company currency.")
+    due_date = models.DateField(help_text="When it must be paid. For tax this is the deadline.")
+    status = models.CharField(max_length=10, choices=OverheadStatus.choices, default=OverheadStatus.DUE)
+    paid_date = models.DateField(null=True, blank=True)
+    recurrence = models.CharField(max_length=10, choices=OverheadRecurrence.choices, default=OverheadRecurrence.ONCE,
+                                  help_text="When you mark a repeating cost as paid, the next one is created for you.")
+    next_created = models.BooleanField(default=False, editable=False)
+    notes = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["due_date", "title"]
+
+    def clean(self):
+        if self.amount is not None and self.amount <= 0:
+            raise ValidationError({"amount": "Amount must be greater than zero."})
+
+    def save(self, *args, **kwargs):
+        if not self.currency and self.company_id:
+            self.currency = self.company.currency
+        super().save(*args, **kwargs)
+
+    @property
+    def is_overdue(self):
+        return self.status == OverheadStatus.DUE and self.due_date < timezone.localdate()
+
+    @property
+    def effective_status(self):
+        return "overdue" if self.is_overdue else self.status
+
+    def mark_paid(self, paid_date=None):
+        """Record that it was paid. A repeating cost gets its next entry, once."""
+        if self.status == OverheadStatus.PAID:
+            return None
+        self.status = OverheadStatus.PAID
+        self.paid_date = paid_date or timezone.localdate()
+        following = None
+        step = RECURRENCE_MONTHS.get(self.recurrence)
+        if step and not self.next_created:
+            following = Overhead.objects.create(
+                company=self.company, category=self.category, title=self.title, amount=self.amount, currency=self.currency,
+                due_date=add_months(self.due_date, step), recurrence=self.recurrence, notes=self.notes, created_by=self.created_by)
+            self.next_created = True
+        self.save()
+        return following
+
+    def __str__(self):
+        return f"{self.title} ({self.due_date})"

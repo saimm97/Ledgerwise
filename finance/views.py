@@ -25,6 +25,7 @@ from .forms import (
     CompanyExpenseForm,
     ExpenseForm,
     MonthlyTargetForm,
+    OverheadForm,
     PaymentAccountForm,
     ShortfallAlertForm,
     PaymentForm,
@@ -38,6 +39,8 @@ from .models import (
     InvoiceStatus,
     Payment,
     MonthlyTarget,
+    Overhead,
+    OverheadCategory,
     PaymentAccount,
     ShortfallAlert,
     ShortfallStatus,
@@ -55,6 +58,7 @@ from .filters import (
     filter_company_invoices,
     filter_expenses,
     filter_invoices,
+    filter_overheads,
     filter_payment_accounts,
     filter_payments,
 )
@@ -1016,4 +1020,152 @@ class ShortfallAlertUpdateView(SecureViewMixin, UpdateView):
         alert = self.object
         context.update(heading="Shortfall alert", cancel_url=reverse_lazy("shortfall-alert-list"),
                        subtitle=f"{alert.month:%B %Y}: {alert.landed_amount} landed against a target of {alert.target_amount} {alert.currency}")
+        return context
+
+
+# --------------------------------------------------------------------------- company overheads (rent, software, tax ...)
+
+class OverheadListView(ExportMixin, SecureViewMixin, ListView):
+    model = Overhead
+    template_name = "finance/overhead_list.html"
+    context_object_name = "overheads"
+    required_perm = FINANCE_MANAGER_PERM
+    paginate_by = 25
+    export_title = "Company overheads"
+    export_name = "overheads"
+    export_columns = [
+        serial_col(), col("Title", "title"), col("Category", "get_category_display"), col("Amount", "amount", "number"),
+        col("Currency", "currency"), col("Due date", "due_date", "date"), col("Status", lambda o: o.effective_status.title()),
+        col("Paid on", "paid_date", "date"), col("Repeats", "get_recurrence_display"), col("Notes", "notes"),
+    ]
+
+    def get_queryset(self):
+        base = Overhead.objects.filter(company=self.request.user.company_id)
+        queryset, self.filters = filter_overheads(base, self.request.GET)
+        for problem in self.filters.errors:
+            messages.warning(self.request, problem)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        mine = Overhead.objects.filter(company=self.request.user.company_id, status="due")
+        today = timezone.localdate()
+        context["summary"] = {
+            "unpaid": mine.aggregate(t=Sum("amount"))["t"] or 0,
+            "overdue": mine.filter(due_date__lt=today).aggregate(t=Sum("amount"))["t"] or 0,
+            "tax_unpaid": mine.filter(category="tax").aggregate(t=Sum("amount"))["t"] or 0,
+            "currency": self.request.user.company.currency,
+        }
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "q", "label": "Search", "kind": "search", "placeholder": "Title or notes", "wide": True},
+            {"name": "category", "label": "Category", "kind": "select", "empty": "Any category", "options": OverheadCategory.choices},
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status",
+             "options": [("due", "Due"), ("overdue", "Overdue"), ("paid", "Paid")]},
+            {"name": "due_from", "label": "Due from", "kind": "date", "advanced": True},
+            {"name": "due_to", "label": "Due to", "kind": "date", "advanced": True},
+        ])
+        context.update(result_count=context["paginator"].count, filters_active=active_count(self.request.GET),
+                       query_string=query_string(self.request.GET))
+        return context
+
+
+class OverheadCreateView(SecureViewMixin, CreateView):
+    model = Overhead
+    form_class = OverheadForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+    success_url = reverse_lazy("overhead-list")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        messages.success(self.request, "Overhead saved.")
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(heading="Add company cost", cancel_url=reverse_lazy("overhead-list"),
+                       subtitle="Rent, software, equipment, tax and other running costs of the company.")
+        return context
+
+
+class OverheadUpdateView(SecureViewMixin, UpdateView):
+    model = Overhead
+    form_class = OverheadForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+    success_url = reverse_lazy("overhead-list")
+
+    def get_queryset(self):
+        return Overhead.objects.filter(company=self.request.user.company_id)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+    def form_valid(self, form):
+        messages.success(self.request, "Overhead saved.")
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(heading="Edit company cost", cancel_url=reverse_lazy("overhead-list"), subtitle=str(self.object))
+        return context
+
+
+class OverheadMarkPaidView(SecureViewMixin, View):
+    required_perm = FINANCE_MANAGER_PERM
+
+    def post(self, request, pk):
+        overhead = get_object_or_404(Overhead, pk=pk, company=request.user.company_id)
+        with transaction.atomic():
+            overhead = Overhead.objects.select_for_update().get(pk=overhead.pk)
+            following = overhead.mark_paid()
+        if following:
+            messages.success(request, f"Marked as paid. The next one is due {following.due_date:%d %b %Y}.")
+        else:
+            messages.success(request, "Marked as paid.")
+        return redirect("overhead-list")
+
+
+class OverheadDeleteView(CompanyDeleteView):
+    model = Overhead
+    heading = "Delete company cost"
+    cancel_url_name = "overhead-list"
+
+
+class MarginReportView(SecureViewMixin, TemplateView):
+    """Month by month: what was invoiced, what it cost, and what is left, after overheads and payroll."""
+    template_name = "finance/margin_report.html"
+    required_perm = FINANCE_MANAGER_PERM
+    export_columns = [col("Month", lambda r: r["label"])] + [
+        col(title, (lambda key: lambda r: r[key])(key), "number") for title, key in (
+            ("Invoiced", "invoiced"), ("Landed", "landed"), ("Project expenses", "project_expenses"), ("Staff claims", "staff_claims"),
+            ("Company costs", "overheads"), ("Payroll", "payroll"), ("All costs", "costs"), ("Profit", "profit"), ("Margin %", "margin"))]
+
+    def get(self, request, *args, **kwargs):
+        fmt = requested_format(request)
+        if fmt:
+            from Ledgerwise import analytics
+            period = analytics.resolve_period(request.GET, default="12m")
+            data = analytics.monthly_margins(request.user.company, period=period)
+            rows = data["rows"] + [dict(data["total"], label="Total")]
+            return export_response(fmt, title="Margin report", name="margin-report", params=request.GET,
+                                   rows=rows, columns=self.export_columns)
+        return super().get(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        from Ledgerwise import analytics
+        context = super().get_context_data(**kwargs)
+        period = analytics.resolve_period(self.request.GET, default="12m")
+        for problem in period.errors:
+            messages.warning(self.request, problem)
+        margins = analytics.monthly_margins(self.request.user.company, period=period)
+        context.update(export_formats=FORMATS, margins=margins, period=period, period_presets=analytics.PRESETS,
+                       period_form=analytics.filter_values(period, self.request.GET), currency=self.request.user.company.currency)
         return context

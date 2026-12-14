@@ -167,6 +167,8 @@ def _dashboard_charts(user, company, my_projects, period):
     if sees_money:
         data["cashflow"] = analytics.company_cashflow(company, period=period)
         data["projection"] = analytics.month_projection(company)
+        data["margins"] = analytics.monthly_margins(company, period=period)
+        data["overheads"] = analytics.overhead_by_category(company, period=period)
         data["categories"] = analytics.expense_by_category(Expense.objects.filter(company=company), period=period)
         data["budget"] = analytics.budget_usage(company.projects.all(), period=period)
         kpis["revenue_month"] = pick(data["cashflow"]["revenue"])
@@ -186,6 +188,11 @@ def _dashboard_charts(user, company, my_projects, period):
                 {"label": "Expenses", "data": cf["expenses"], "color": "--chart-4"},
                 {"label": "Net", "data": cf["net"], "type": "line", "color": "--chart-2"}]},
             {"id": "chart-categories", "type": "doughnut", "labels": cat["labels"], "datasets": [{"data": cat["values"]}]},
+            {"id": "chart-margin", "type": "bar", "labels": data["margins"]["labels"], "datasets": [
+                {"label": "Invoiced", "data": data["margins"]["invoiced"], "color": "--chart-1"},
+                {"label": "All costs", "data": data["margins"]["costs"], "color": "--chart-4"},
+                {"label": "Profit", "data": data["margins"]["profit"], "type": "line", "color": "--chart-2"}]},
+            {"id": "chart-overheads", "type": "doughnut", "labels": data["overheads"]["labels"], "datasets": [{"data": data["overheads"]["values"]}]},
             {"id": "chart-budget", "type": "bar", "labels": bud["labels"], "datasets": [
                 {"label": "Budget", "data": bud["budget"], "color": "--chart-6"},
                 {"label": "Spent", "data": bud["spent"], "color": "--chart-1"}]},

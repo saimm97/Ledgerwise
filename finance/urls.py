@@ -60,6 +60,12 @@ urlpatterns = [
     path("targets/<uuid:pk>/delete/", views.MonthlyTargetDeleteView.as_view(), name="target-delete"),
     path("shortfall-alerts/", views.ShortfallAlertListView.as_view(), name="shortfall-alert-list"),
     path("shortfall-alerts/<uuid:pk>/", views.ShortfallAlertUpdateView.as_view(), name="shortfall-alert-edit"),
+    path("overheads/", views.OverheadListView.as_view(), name="overhead-list"),
+    path("overheads/add/", views.OverheadCreateView.as_view(), name="overhead-add"),
+    path("overheads/<uuid:pk>/edit/", views.OverheadUpdateView.as_view(), name="overhead-edit"),
+    path("overheads/<uuid:pk>/paid/", views.OverheadMarkPaidView.as_view(), name="overhead-paid"),
+    path("overheads/<uuid:pk>/delete/", views.OverheadDeleteView.as_view(), name="overhead-delete"),
+    path("margins/", views.MarginReportView.as_view(), name="margin-report"),
     # administrators: edit and delete
     path("expenses/<uuid:pk>/edit/", views.ExpenseUpdateView.as_view(), name="expense-edit"),
     path("expenses/<uuid:pk>/delete/", views.ExpenseDeleteView.as_view(), name="expense-delete"),

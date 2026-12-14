@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.db.models import Q
-from .models import Expense, MonthlyTarget, PaymentAccount, PaymentMethod, ProjectPaymentInvoice, ShortfallAlert
+from .models import Expense, MonthlyTarget, Overhead, PaymentAccount, PaymentMethod, ProjectPaymentInvoice, ShortfallAlert
 from operations.models import Project
 from django.utils import timezone
 from .models import Invoice, Payment, PaymentStatus
@@ -220,3 +220,15 @@ class ShortfallAlertForm(forms.ModelForm):
         model = ShortfallAlert
         fields = ["status", "note"]
         widgets = {"note": forms.Textarea(attrs={"rows": 4})}
+
+
+class OverheadForm(forms.ModelForm):
+    class Meta:
+        model = Overhead
+        fields = ["category", "title", "amount", "due_date", "recurrence", "notes"]
+        widgets = {"due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+    def __init__(self, *args, **kwargs):
+        company_id = kwargs.pop("company_id")
+        super().__init__(*args, **kwargs)
+        self.instance.company_id = company_id
