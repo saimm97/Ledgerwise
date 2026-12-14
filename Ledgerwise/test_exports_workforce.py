@@ -54,7 +54,7 @@ class WorkforceExportTests(SecurityTestCase):
         self.assertIn("Transport", self.csv_of(self.fin_a, reverse("adjustments") + "?export=csv"))
         self.assertIn("Per run", self.csv_of(self.fin_a, reverse("adjustments") + "?export=csv&table=recoveries"))
 
-    def test_pages_render_the_id_column_with_data(self):
+    def test_pages_render_the_serial_column_with_data(self):
         self.client.force_login(self.fin_a)
         for name, args in (("payroll_list", []), ("payroll_run_detail", [self.run.pk]), ("adjustments", [])):
             html = self.client.get(reverse(name, args=args)).content.decode()
