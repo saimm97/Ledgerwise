@@ -1,6 +1,6 @@
 # Ledgerwise - Plan 1: Next Features (non-agentic)
 
-Status: IN PROGRESS. Parts A, B and C are built and merged. Part D (targets, landed tracking, shortfall alerts) is built, in PR 4. Part E (overheads) is still a plan.
+Status: IN PROGRESS. Parts A, B, C and D are built and merged. Part E is partly built, in PR 5: company costs (overheads), tax tracking, repeating costs, monthly margin report and dashboard charts. Still to do in E: margins per project and per client.
 Rule for every PR: at most 17 files, no inline scripts, money is Decimal, another company's record gives 404.
 
 ## Build order

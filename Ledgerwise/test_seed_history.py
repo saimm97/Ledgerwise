@@ -1,4 +1,5 @@
 """The demo history command: it builds a believable company, and touches nothing outside the demo company."""
+import datetime
 from decimal import Decimal
 from io import StringIO
 
@@ -6,7 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from finance.models import Expense, Payment, PaymentAccount, ProjectPaymentInvoice
+from finance.models import Expense, Overhead, Payment, PaymentAccount, ProjectPaymentInvoice
 from operations.models import Client, Company, Project
 from workforce.models import EmployeeProfile, PayrollItem, PayrollRun, Timesheet
 
@@ -44,6 +45,9 @@ class SeedHistoryTests(TestCase):
         self.assertGreater(Timesheet.objects.filter(employee__company=c).count(), 3000)
         self.assertGreater(Expense.objects.filter(company=c).count(), 80)
         self.assertEqual(PayrollRun.objects.filter(company=c).count(), 10)
+        self.assertGreater(Overhead.objects.filter(company=c).count(), 30)
+        self.assertTrue(Overhead.objects.filter(company=c, category="tax").exists())
+        self.assertFalse(Overhead.objects.filter(company=c, status="paid", paid_date__gt=datetime.date.today()).exists())
         self.assertGreater(PayrollItem.objects.filter(payroll_run__company=c).count(), 200)
 
     def test_invoices_cover_every_state_and_currency(self):

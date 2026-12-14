@@ -81,6 +81,12 @@
   <div class="card chart-card"><div class="card-header"><div><p class="card-title">Spend by category</p><p class="card-subtitle">Approved expenses, {{ period.label|lower }}</p></div></div><div class="chart-box tall"><canvas id="chart-categories"></canvas></div></div>
 </div>
 {% endif %}
+{% if charts.sees_money %}
+<div class="grid grid-chart mb-4">
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Margin</p><p class="card-subtitle">Invoiced against all costs (expenses, company costs, payroll), {{ period.label|lower }} &middot; <a href="{% url 'margin-report' %}">full report</a></p></div></div><div class="chart-box tall"><canvas id="chart-margin"></canvas></div></div>
+  <div class="card chart-card"><div class="card-header"><div><p class="card-title">Company costs</p><p class="card-subtitle">Rent, software, tax and more, {{ period.label|lower }} &middot; <a href="{% url 'overhead-list' %}">manage</a></p></div></div><div class="chart-box tall"><canvas id="chart-overheads"></canvas></div></div>
+</div>
+{% endif %}
 <div class="grid {% if charts.sees_money %}grid-3{% else %}grid-chart{% endif %} mb-4">
   {% if charts.sees_money %}
   <div class="card chart-card"><div class="card-header"><div><p class="card-title">Budget vs spend</p><p class="card-subtitle">Largest projects, spend in {{ period.label|lower }}</p></div></div><div class="chart-box"><canvas id="chart-budget"></canvas></div></div>

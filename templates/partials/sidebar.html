@@ -51,15 +51,27 @@
       </a>
     </div>
     <div class="nav-item">
-      <a href="{% url 'target-list' %}" class="nav-link{% if u == "target-list" or u == "payment-account-add" or u == "payment-account-edit" %} active{% endif %}"{% if u == "target-list" or u == "payment-account-add" or u == "payment-account-edit" %} aria-current="page"{% endif %}>
+      <a href="{% url 'target-list' %}" class="nav-link{% if u == "target-list" or u == "target-add" or u == "target-edit" %} active{% endif %}"{% if u == "target-list" or u == "target-add" or u == "target-edit" %} aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
         Monthly targets
       </a>
     </div>
     <div class="nav-item">
-      <a href="{% url 'shortfall-alert-list' %}" class="nav-link{% if u == "shortfall-alert-list" or u == "payment-account-add" or u == "payment-account-edit" %} active{% endif %}"{% if u == "shortfall-alert-list" or u == "payment-account-add" or u == "payment-account-edit" %} aria-current="page"{% endif %}>
+      <a href="{% url 'shortfall-alert-list' %}" class="nav-link{% if u == "shortfall-alert-list" or u == "shortfall-alert-edit" %} active{% endif %}"{% if u == "shortfall-alert-list" or u == "shortfall-alert-edit" %} aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
         Shortfall alerts
+      </a>
+    </div>
+    <div class="nav-item">
+      <a href="{% url 'overhead-list' %}" class="nav-link{% if u == "overhead-list" or u == "overhead-add" or u == "overhead-edit" %} active{% endif %}"{% if u == "overhead-list" or u == "overhead-add" or u == "overhead-edit" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
+        Company costs
+      </a>
+    </div>
+    <div class="nav-item">
+      <a href="{% url 'margin-report' %}" class="nav-link{% if u == "margin-report" %} active{% endif %}"{% if u == "margin-report" %} aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span>
+        Margins
       </a>
     </div>
 {% endif %}

@@ -30,7 +30,7 @@ from django.utils import timezone
 
 from accounts.models import Role, User
 from finance.models import (
-    Expense, ExpenseCategory, Invoice, InvoiceItem, Payment, PaymentAccount, ProjectPaymentInvoice,
+    Expense, ExpenseCategory, Invoice, InvoiceItem, Overhead, Payment, PaymentAccount, ProjectPaymentInvoice,
 )
 from operations.models import Client, Company, EmployeeProject, Project
 from workforce.leave import ensure_default_leave_types, weekdays
@@ -160,6 +160,7 @@ class Builder:
         self.make_timesheets()
         self.make_expenses()
         self.make_invoices_and_payments()
+        self.make_overheads()
         runs = self.make_payroll()
         c = self.company
         return [
@@ -169,6 +170,7 @@ class Builder:
             f"{Expense.objects.filter(company=c).count()} expenses, {Invoice.objects.filter(company=c).count()} expense invoices",
             f"{ProjectPaymentInvoice.objects.filter(company=c).count()} client invoices, {Payment.objects.filter(company=c).count()} payments "
             f"across {PaymentAccount.objects.filter(company=c).count()} payment accounts",
+            f"{Overhead.objects.filter(company=c).count()} company costs (rent, software, tax and more)",
             f"{runs} payroll runs",
         ]
 
@@ -179,6 +181,7 @@ class Builder:
         ProjectPaymentInvoice.objects.filter(company=c).delete()
         Invoice.objects.filter(company=c).delete()
         Expense.objects.filter(company=c).delete()
+        Overhead.objects.filter(company=c).delete()
         LeaveRequest.objects.filter(employee__company=c).delete()
         PayrollRun.objects.filter(company=c).delete()
         Timesheet.objects.filter(employee__company=c).delete()
@@ -417,6 +420,35 @@ class Builder:
                 created_by=self.admin_user, received_by=self.admin_user)
 
     # ------------------------------------------------------------------ payroll
+    def make_overheads(self):
+        """Running costs of the company itself: rent, internet, software every month, some equipment, tax each quarter."""
+        rng = self.rng
+        today = self.today
+        rows = []
+        for back in range(self.months, -1, -1):
+            first = month_start(today, -back)
+            rows.append(("rent", "Office rent", Decimal(4200), first, "monthly"))
+            rows.append(("internet", "Internet and utilities", Decimal(rng.randrange(360, 520, 10)), first + datetime.timedelta(days=9), "monthly"))
+            rows.append(("software", "Software subscriptions", Decimal(rng.randrange(1150, 1450, 10)), first + datetime.timedelta(days=4), "monthly"))
+            if first.month in (3, 6, 9, 12):
+                rows.append(("tax", "Quarterly tax payment", Decimal(rng.randrange(14000, 21000, 500)), first + datetime.timedelta(days=24), "quarterly"))
+            if rng.random() < 0.3:
+                rows.append(("equipment", "Laptops and equipment", Decimal(rng.randrange(1800, 6500, 100)), first + datetime.timedelta(days=rng.randint(2, 20)), "once"))
+            if rng.random() < 0.2:
+                rows.append(("contractors", "Contractor: design work", Decimal(rng.randrange(1500, 4000, 100)), first + datetime.timedelta(days=rng.randint(5, 22)), "once"))
+        unpaid_tax_kept = False
+        for category, title, amount, due, recurrence in rows:
+            overdue_tax = category == "tax" and due < today and not unpaid_tax_kept and due > today - datetime.timedelta(days=60)
+            if overdue_tax:
+                unpaid_tax_kept = True            # one late tax bill, so the overdue state is visible
+            paid = due < today - datetime.timedelta(days=2) and not overdue_tax
+            cost = Overhead(company=self.company, category=category, title=title, amount=amount, due_date=due,
+                            recurrence=recurrence, status="paid" if paid else "due", paid_date=due + datetime.timedelta(days=rng.randint(0, 3)) if paid else None,
+                            created_by=self.admin_user)
+            if cost.paid_date and cost.paid_date > today:
+                cost.paid_date = today
+            cost.save()
+
     def make_payroll(self):
         runs = 0
         everyone = list(EmployeeProfile.objects.filter(company=self.company))

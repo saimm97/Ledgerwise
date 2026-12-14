@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load ledgerwise_ui %}
+{% block title %}Margins{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Margins</h1>
+  <p class="page-subtitle">What was invoiced against everything it cost, month by month ({{ currency }}). Costs are project expenses, staff expense claims, company costs and payroll. Margin is measured on invoiced; landed is the cash actually received.</p></div>
+  <div class="page-actions">{% include "partials/export_menu.html" %}</div></div></div>
+
+{% include "partials/period_filter.html" %}
+
+<div class="grid grid-4 mb-4">
+  <div class="kpi"><p class="kpi-label">Invoiced</p><p class="kpi-value">{{ margins.total.invoiced|floatformat:0 }}<small>{{ currency }}</small></p><p class="kpi-sub">{{ period.label }}</p></div>
+  <div class="kpi accent-amber"><p class="kpi-label">All costs</p><p class="kpi-value">{{ margins.total.costs|floatformat:0 }}<small>{{ currency }}</small></p><p class="kpi-sub">Including payroll</p></div>
+  <div class="kpi accent-blue"><p class="kpi-label">Profit</p><p class="kpi-value">{{ margins.total.profit|floatformat:0 }}<small>{{ currency }}</small></p><p class="kpi-sub">Invoiced minus costs</p></div>
+  <div class="kpi accent-teal"><p class="kpi-label">Margin</p><p class="kpi-value">{% if margins.total.margin is None %}-{% else %}{{ margins.total.margin }}<small>%</small>{% endif %}</p><p class="kpi-sub">Profit as a share of invoiced</p></div>
+</div>
+
+<div class="card"><div class="table-wrapper"><table class="table">
+  <thead>
+    <tr><th>Month</th><th>Invoiced</th><th>Landed</th><th>Project expenses</th><th>Staff claims</th><th>Company costs</th><th>Payroll</th><th>All costs</th><th>Profit</th><th>Margin</th></tr>
+  </thead>
+  <tbody>
+    {% for r in margins.rows %}
+    <tr>
+      <td><span class="cell-main">{{ r.label }}</span></td>
+      <td class="nowrap mono">{{ r.invoiced|floatformat:0 }}</td><td class="nowrap mono">{{ r.landed|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ r.project_expenses|floatformat:0 }}</td><td class="nowrap mono">{{ r.staff_claims|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ r.overheads|floatformat:0 }}</td><td class="nowrap mono">{{ r.payroll|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ r.costs|floatformat:0 }}</td><td class="nowrap mono">{{ r.profit|floatformat:0 }}</td>
+      <td class="nowrap mono">{% if r.margin is None %}-{% else %}{{ r.margin }}%{% endif %}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td><span class="cell-main">Total</span></td>
+      <td class="nowrap mono">{{ margins.total.invoiced|floatformat:0 }}</td><td class="nowrap mono">{{ margins.total.landed|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ margins.total.project_expenses|floatformat:0 }}</td><td class="nowrap mono">{{ margins.total.staff_claims|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ margins.total.overheads|floatformat:0 }}</td><td class="nowrap mono">{{ margins.total.payroll|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ margins.total.costs|floatformat:0 }}</td><td class="nowrap mono">{{ margins.total.profit|floatformat:0 }}</td>
+      <td class="nowrap mono">{% if margins.total.margin is None %}-{% else %}{{ margins.total.margin }}%{% endif %}</td>
+    </tr>
+  </tbody>
+</table></div></div>
+{% endblock %}

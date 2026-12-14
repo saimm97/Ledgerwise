@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load ledgerwise_ui %}
+{% block title %}Company costs{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Company costs</h1>
+  <p class="page-subtitle">The running costs of the company itself: rent, software, equipment, tax and more. Employee salaries come from payroll, so do not add them here. Mark a repeating cost as paid and the next one is created for you.</p></div></div></div>
+
+<div class="grid grid-3 mb-4">
+  <div class="kpi"><p class="kpi-label">Unpaid</p><p class="kpi-value">{{ summary.unpaid|floatformat:0 }}<small>{{ summary.currency }}</small></p><p class="kpi-sub">All costs not yet paid</p></div>
+  <div class="kpi accent-amber"><p class="kpi-label">Overdue</p><p class="kpi-value">{{ summary.overdue|floatformat:0 }}<small>{{ summary.currency }}</small></p><p class="kpi-sub">Past their due date</p></div>
+  <div class="kpi accent-blue"><p class="kpi-label">Tax still to pay</p><p class="kpi-value">{{ summary.tax_unpaid|floatformat:0 }}<small>{{ summary.currency }}</small></p><p class="kpi-sub">Category: tax</p></div>
+</div>
+
+<a href="{% url 'overhead-add' %}" class="btn btn-primary mb-3">+ Add company cost</a>
+
+{% include "partials/filter_bar.html" with bar=filter_bar label="Company cost filters" %}
+<p class="result-count">{{ result_count }} cost{{ result_count|pluralize }}</p>
+
+<div class="card"><div class="table-wrapper"><table class="table">
+  <thead>
+    <tr><th>S.No</th><th>Title</th><th>Category</th><th>Amount</th><th>Due date</th><th>Repeats</th><th>Status</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+    {% for o in overheads %}
+    <tr>
+      <td class="id-cell">{% serial forloop %}</td>
+      <td><span class="cell-main">{{ o.title }}</span>{% if o.notes %}<span class="cell-sub">{{ o.notes }}</span>{% endif %}</td>
+      <td>{{ o.get_category_display|truncatechars:24 }}</td>
+      <td class="nowrap mono">{{ o.amount|floatformat:0 }} {{ o.currency }}</td>
+      <td class="nowrap">{{ o.due_date|date:"d M Y" }}</td>
+      <td>{{ o.get_recurrence_display }}</td>
+      <td>{% if o.status == "paid" %}<span class="badge badge-status" data-status="paid">Paid {{ o.paid_date|date:"d M" }}</span>{% elif o.is_overdue %}<span class="badge badge-status" data-status="overdue">Overdue</span>{% else %}<span class="badge badge-status" data-status="sent">Due</span>{% endif %}</td>
+      <td><div class="row-actions">
+        {% if o.status != "paid" %}<form method="post" action="{% url 'overhead-paid' o.pk %}" style="display:inline">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Mark paid</button></form>{% endif %}
+        <a href="{% url 'overhead-edit' o.pk %}" class="btn btn-sm btn-ghost">Edit</a>
+        {% if perms.finance.delete_overhead %}<a href="{% url 'overhead-delete' o.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8">No company costs yet. Add rent, software subscriptions, equipment or a tax payment.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}
