@@ -14,6 +14,7 @@
       <th>Payment Amount</th>
       <th>Status</th>
       <th>Payment Method</th>
+      <th>Account</th>
       <th>Paid At</th>
       <th>Transaction Ref</th>
       <th>Received By</th>
@@ -27,6 +28,7 @@
       <td>{{ payment.amount|floatformat:2 }} {{ payment.currency }}</td>
       <td>{{ payment.get_status_display }}</td>
       <td>{{ payment.get_payment_method_display }}</td>
+      <td>{{ payment.payment_account.name|default:"-" }}</td>
       <td>{{ payment.paid_at|date:"M d, Y H:i" }}</td>
       <td>{{ payment.transaction_ref }}</td>
       <td>{{ payment.received_by.get_full_name }}</td>
@@ -37,7 +39,7 @@
     </tr>
     {% empty %}
     <tr>
-      <td colspan="8">No payments recorded yet.</td>
+      <td colspan="9">No payments recorded yet.</td>
     </tr>
     {% endfor %}
   </tbody>

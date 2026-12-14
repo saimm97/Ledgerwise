@@ -24,6 +24,7 @@ from operations.models import Project
 from .forms import (
     CompanyExpenseForm,
     ExpenseForm,
+    PaymentAccountForm,
     PaymentForm,
     ProjectPaymentInvoiceForm,
 )
@@ -34,7 +35,9 @@ from .models import (
     InvoiceItem,
     InvoiceStatus,
     Payment,
+    PaymentAccount,
     PaymentMethod,
+    PaymentMode,
     PaymentStatus,
     ProjectPaymentInvoice,
 )
@@ -47,6 +50,7 @@ from .filters import (
     filter_company_invoices,
     filter_expenses,
     filter_invoices,
+    filter_payment_accounts,
     filter_payments,
 )
 from .models import ExpenseCategory
@@ -500,6 +504,7 @@ class ProjectPaymentInvoiceListView(ExportMixin, SecureViewMixin, ListView):
         serial_col(), col("Invoice no", "invoice_no"), col("Project", "project.name"), col("Client", "project.client.name"),
         col("Issued", "issue_date", "date"), col("Due", "due_date", "date"), col("Currency", "currency"),
         col("Amount", "total_amount", "money"), col("Paid", "paid", "money"), col("Balance due", "balance", "money"),
+        col("Pay to", "payment_account.name"),
         col("Status", "state"), col("Sent to client", "invoice_sent", "bool"), col("Description", "description"),
     ]
 
@@ -508,7 +513,7 @@ class ProjectPaymentInvoiceListView(ExportMixin, SecureViewMixin, ListView):
     def get_queryset(self):
         base = (
             ProjectPaymentInvoice.objects.filter(company=self.request.user.company_id)
-            .select_related("project__client")
+            .select_related("project__client", "payment_account")
         )
         queryset, self.filters = filter_invoices(base, self.request.GET)
         self.filtered = queryset
@@ -595,7 +600,7 @@ class PaymentCreateView(SecureViewMixin, View):
 @secure_view(perm=FINANCE_MANAGER_PERM)
 def project_invoice_payments(request, invoice_id):
     invoice = get_object_or_404(ProjectPaymentInvoice, id=invoice_id, company=request.user.company_id)
-    payments, filters = filter_payments(invoice.payments.all(), request.GET)
+    payments, filters = filter_payments(invoice.payments.select_related("payment_account", "received_by"), request.GET)
     for problem in filters.errors:
         messages.warning(request, problem)
     fmt = requested_format(request)
@@ -616,6 +621,71 @@ def project_invoice_payments(request, invoice_id):
         {"name": "sort", "label": "Sort by", "kind": "select", "empty": "Newest first", "options": [(k, v[0]) for k, v in PAYMENT_SORTS.items() if k != "newest"], "advanced": True},
     ])
     return render(request, "finance/project_invoice_payments.html", {"invoice": invoice, "payments": payments, "filter_bar": bar, "export_formats": FORMATS})
+
+
+# --------------------------------------------------------------------------- payment accounts
+
+class PaymentAccountListView(ExportMixin, SecureViewMixin, ListView):
+    """Where the company gets paid. Account numbers are masked here; only people who may edit accounts see them in full."""
+    model = PaymentAccount
+    template_name = "finance/payment_account_list.html"
+    context_object_name = "accounts"
+    required_perm = FINANCE_MANAGER_PERM
+    paginate_by = 25
+    export_title = "Payment accounts"
+    export_name = "payment-accounts"
+    export_columns = [
+        serial_col(), col("Name", "name"), col("Mode", "get_mode_display"), col("Currency", "currency"),
+        col("Bank", "bank_name"), col("Account title", "account_title"), col("Account number", "masked_number"),
+        col("Active", "is_active", "bool"), col("Invoices", "invoice_count", "number"),
+    ]
+
+    def get_queryset(self):
+        from django.db.models import Count
+        base = PaymentAccount.objects.filter(company=self.request.user.company_id).annotate(invoice_count=Count("invoices", distinct=True))
+        queryset, self.filters = filter_payment_accounts(base, self.request.GET)
+        for problem in self.filters.errors:
+            messages.warning(self.request, problem)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "q", "label": "Search", "kind": "search", "placeholder": "Name, bank or account title", "wide": True},
+            {"name": "mode", "label": "Mode", "kind": "select", "empty": "Any mode", "options": PaymentMode.choices},
+            {"name": "currency", "label": "Currency", "kind": "select", "empty": "Any currency", "options": CURRENCY_CHOICES},
+            {"name": "active", "label": "Status", "kind": "select", "empty": "Any", "options": [("yes", "Active"), ("no", "Inactive")]},
+        ])
+        context.update(result_count=context["paginator"].count, filters_active=active_count(self.request.GET),
+                       query_string=query_string(self.request.GET))
+        return context
+
+
+class PaymentAccountCreateView(SecureViewMixin, CreateView):
+    model = PaymentAccount
+    form_class = PaymentAccountForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(heading="Add payment account", subtitle="Where a client should pay, and where the money lands.",
+                       cancel_url=reverse_lazy("payment-account-list"))
+        return context
+
+    def form_valid(self, form):
+        form.instance.company = self.company
+        response = super().form_valid(form)
+        messages.success(self.request, "Payment account added.")
+        return response
+
+    def get_success_url(self):
+        return reverse_lazy("payment-account-list")
 
 
 # --------------------------------------------------------------------------- edit and delete (administrators)
@@ -739,3 +809,27 @@ class PaymentDeleteView(CompanyDeleteView):
     def after_delete(self, payment):
         if self._invoice:
             self._invoice.update_payment_status()
+
+
+class PaymentAccountUpdateView(CompanyUpdateView):
+    model = PaymentAccount
+    form_class = PaymentAccountForm
+    heading = "Edit payment account"
+    cancel_url_name = "payment-account-list"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+
+class PaymentAccountDeleteView(CompanyDeleteView):
+    model = PaymentAccount
+    heading = "Delete payment account"
+    cancel_url_name = "payment-account-list"
+
+    def blocked_reason(self, account):
+        if account.invoices.exists() or account.payments.exists():
+            return ("Invoices or payments use this account, so deleting it would erase part of the record. "
+                    "Untick Active instead to stop offering it on new invoices.")
+        return None

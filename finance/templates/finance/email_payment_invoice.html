@@ -73,6 +73,19 @@
             </tr>
         </table>
 
+        {% if invoice.payment_account %}
+        {% with account=invoice.payment_account %}
+        <h3>How to pay</h3>
+        <p><strong>Method:</strong> {{ account.get_mode_display }} ({{ account.currency }})</p>
+        {% if account.account_title %}<p><strong>Account title:</strong> {{ account.account_title }}</p>{% endif %}
+        {% if account.bank_name %}<p><strong>Bank:</strong> {{ account.bank_name }}</p>{% endif %}
+        {% if account.account_number %}<p><strong>Account number / IBAN:</strong> {{ account.account_number }}</p>{% endif %}
+        {% if account.routing_code %}<p><strong>SWIFT / routing:</strong> {{ account.routing_code }}</p>{% endif %}
+        {% if account.notes %}<p>{{ account.notes|linebreaksbr }}</p>{% endif %}
+        <p>Please quote invoice {{ invoice.invoice_no }} with your payment.</p>
+        {% endwith %}
+        {% endif %}
+
         <p class="thanks">Thank you for your business!</p>
     </div>
 </body>

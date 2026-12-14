@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load ledgerwise_ui %}
+{% block title %}Payment accounts{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Payment accounts</h1>
+  <p class="page-subtitle">Where your company gets paid. Pick one when you raise a client invoice, and payments follow it.</p></div></div></div>
+<a href="{% url 'payment-account-add' %}" class="btn btn-primary mb-3">+ Add account</a>
+
+{% include "partials/filter_bar.html" with bar=filter_bar label="Payment account filters" %}
+<p class="result-count">{{ result_count }} account{{ result_count|pluralize }}</p>
+
+<div class="card"><div class="table-wrapper"><table class="table">
+  <thead>
+    <tr>
+      <th>S.No</th><th>Name</th><th>Mode</th><th>Currency</th><th>Bank / title</th><th>Account number</th><th>Invoices</th><th>Status</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for account in accounts %}
+    <tr>
+      <td class="id-cell">{% serial forloop %}</td>
+      <td><span class="cell-main">{{ account.name }}</span></td>
+      <td>{{ account.get_mode_display }}</td>
+      <td class="nowrap">{{ account.currency }}</td>
+      <td><span class="cell-main">{{ account.bank_name|default:"-" }}</span><span class="cell-sub">{{ account.account_title|default:"-" }}</span></td>
+      <td class="nowrap mono">{{ account.masked_number|default:"-" }}</td>
+      <td>{{ account.invoice_count }}</td>
+      <td>{% if account.is_active %}<span class="badge badge-status" data-status="paid">Active</span>{% else %}<span class="badge badge-status" data-status="draft">Inactive</span>{% endif %}</td>
+      <td><div class="row-actions">
+        {% if perms.finance.change_paymentaccount %}<a href="{% url 'payment-account-edit' account.pk %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
+        {% if perms.finance.delete_paymentaccount %}<a href="{% url 'payment-account-delete' account.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9">No payment accounts yet. Add one, then choose it when you raise a client invoice.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}
