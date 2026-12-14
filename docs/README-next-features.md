@@ -1,6 +1,6 @@
 # Ledgerwise - Plan 1: Next Features (non-agentic)
 
-Status: IN PROGRESS. Part C (payment accounts) is built, in PR 1. Part A (ten months of demo data) is built, in PR 2, as the seed_history command. Everything else is still a plan.
+Status: IN PROGRESS. Part C (payment accounts) and part A (demo data) are built and merged. Part B (dashboard projection) is built, in PR 3. Parts D and E are still plans.
 Rule for every PR: at most 17 files, no inline scripts, money is Decimal, another company's record gives 404.
 
 ## Build order
