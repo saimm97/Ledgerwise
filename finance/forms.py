@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.db.models import Q
-from .models import Expense, PaymentAccount, PaymentMethod, ProjectPaymentInvoice
+from .models import Expense, MonthlyTarget, PaymentAccount, PaymentMethod, ProjectPaymentInvoice, ShortfallAlert
 from operations.models import Project
 from django.utils import timezone
 from .models import Invoice, Payment, PaymentStatus
@@ -191,3 +191,32 @@ class PaymentAccountForm(forms.ModelForm):
         if taken.exists():
             raise forms.ValidationError("You already have an account with this name.")
         return name
+
+
+class MonthlyTargetForm(forms.ModelForm):
+    month = forms.DateField(
+        input_formats=["%Y-%m", "%Y-%m-%d"], widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        help_text="The month this target is for.")
+
+    class Meta:
+        model = MonthlyTarget
+        fields = ["month", "amount", "notes"]
+
+    def __init__(self, *args, **kwargs):
+        company_id = kwargs.pop("company_id")
+        super().__init__(*args, **kwargs)
+        self.instance.company_id = company_id
+
+    def clean_month(self):
+        month = self.cleaned_data["month"].replace(day=1)
+        taken = MonthlyTarget.objects.filter(company_id=self.instance.company_id, month=month).exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError("This month already has a target. Edit it instead.")
+        return month
+
+
+class ShortfallAlertForm(forms.ModelForm):
+    class Meta:
+        model = ShortfallAlert
+        fields = ["status", "note"]
+        widgets = {"note": forms.Textarea(attrs={"rows": 4})}

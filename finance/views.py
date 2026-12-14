@@ -24,7 +24,9 @@ from operations.models import Project
 from .forms import (
     CompanyExpenseForm,
     ExpenseForm,
+    MonthlyTargetForm,
     PaymentAccountForm,
+    ShortfallAlertForm,
     PaymentForm,
     ProjectPaymentInvoiceForm,
 )
@@ -35,7 +37,10 @@ from .models import (
     InvoiceItem,
     InvoiceStatus,
     Payment,
+    MonthlyTarget,
     PaymentAccount,
+    ShortfallAlert,
+    ShortfallStatus,
     PaymentMethod,
     PaymentMode,
     PaymentStatus,
@@ -833,3 +838,182 @@ class PaymentAccountDeleteView(CompanyDeleteView):
             return ("Invoices or payments use this account, so deleting it would erase part of the record. "
                     "Untick Active instead to stop offering it on new invoices.")
         return None
+
+
+# --------------------------------------------------------------------------- targets and shortfall alerts
+
+class MonthlyTargetListView(ExportMixin, SecureViewMixin, ListView):
+    """Monthly landed targets next to what was actually invoiced and received."""
+    model = MonthlyTarget
+    template_name = "finance/target_list.html"
+    context_object_name = "targets"
+    required_perm = FINANCE_MANAGER_PERM
+    paginate_by = 25
+    export_title = "Monthly targets"
+    export_name = "monthly-targets"
+    export_columns = [
+        serial_col(), col("Month", lambda t: t.month.strftime("%B %Y")), col("Currency", "currency"),
+        col("Target", "amount", "number"), col("Invoiced", "invoiced", "number"), col("Landed", "landed", "number"),
+        col("Gap (landed minus target)", "gap", "number"),
+    ]
+
+    def get_queryset(self):
+        queryset = MonthlyTarget.objects.filter(company=self.request.user.company_id)
+        year = self.request.GET.get("year", "").strip()
+        if year.isdigit():
+            queryset = queryset.filter(month__year=int(year))
+        elif year:
+            messages.warning(self.request, "The year must be a number.")
+        return queryset
+
+    def decorate(self, rows):
+        """Add invoiced, landed, gap and the alert (if any) to each target, using one query per currency."""
+        from Ledgerwise import analytics
+        rows = list(rows)
+        company = self.request.user.company
+        by_currency = {}
+        for target in rows:
+            by_currency.setdefault(target.currency, []).append(target.month)
+        totals = {cur: analytics.monthly_totals(company, months, cur) for cur, months in by_currency.items()}
+        alerts = {a.month: a for a in ShortfallAlert.objects.filter(company=company)}
+        for target in rows:
+            got = totals[target.currency][target.month]
+            target.invoiced, target.landed = got["invoiced"], got["landed"]
+            target.gap = round(target.landed - float(target.amount), 2)
+            target.alert = alerts.get(target.month)
+            target.closed = analytics.month_is_closed(target.month)
+        return rows
+
+    def get_export_rows(self):
+        return self.decorate(self.get_queryset())
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["targets"] = self.decorate(context["targets"])
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "year", "label": "Year", "kind": "search", "placeholder": "e.g. 2026"},
+        ])
+        context.update(result_count=context["paginator"].count, filters_active=active_count(self.request.GET),
+                       query_string=query_string(self.request.GET))
+        return context
+
+
+class MonthlyTargetCreateView(SecureViewMixin, CreateView):
+    model = MonthlyTarget
+    form_class = MonthlyTargetForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+    success_url = reverse_lazy("target-list")
+
+    def get_initial(self):
+        return {"month": timezone.localdate().replace(day=1)}
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        messages.success(self.request, "Target saved.")
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(heading="Add monthly target", cancel_url=reverse_lazy("target-list"),
+                       subtitle="How much money you want to have landed (received) in the month, in your company currency.")
+        return context
+
+
+class MonthlyTargetUpdateView(SecureViewMixin, UpdateView):
+    model = MonthlyTarget
+    form_class = MonthlyTargetForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+    success_url = reverse_lazy("target-list")
+
+    def get_queryset(self):
+        return MonthlyTarget.objects.filter(company=self.request.user.company_id)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["company_id"] = self.request.user.company_id
+        return kwargs
+
+    def form_valid(self, form):
+        messages.success(self.request, "Target saved.")
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(heading="Edit monthly target", cancel_url=reverse_lazy("target-list"), subtitle=str(self.object))
+        return context
+
+
+class MonthlyTargetDeleteView(CompanyDeleteView):
+    model = MonthlyTarget
+    heading = "Delete monthly target"
+    cancel_url_name = "target-list"
+
+    def blocked_reason(self, target):
+        if target.alerts.exists():
+            return "A shortfall alert was raised from this target, so it is part of the record. Edit the amount instead."
+        return None
+
+
+class ShortfallAlertListView(ExportMixin, SecureViewMixin, ListView):
+    model = ShortfallAlert
+    template_name = "finance/shortfall_alert_list.html"
+    context_object_name = "alerts"
+    required_perm = FINANCE_MANAGER_PERM
+    paginate_by = 25
+    export_title = "Shortfall alerts"
+    export_name = "shortfall-alerts"
+    export_columns = [
+        serial_col(), col("Month", lambda a: a.month.strftime("%B %Y")), col("Currency", "currency"),
+        col("Target", "target_amount", "number"), col("Landed", "landed_amount", "number"),
+        col("Invoiced", "invoiced_amount", "number"), col("Shortfall", "shortfall", "number"),
+        col("Status", "get_status_display"), col("Note", "note"),
+    ]
+
+    def get_queryset(self):
+        queryset = ShortfallAlert.objects.filter(company=self.request.user.company_id)
+        status = self.request.GET.get("status", "").strip()
+        if status in ShortfallStatus.values:
+            queryset = queryset.filter(status=status)
+        elif status:
+            messages.warning(self.request, "That status is not recognised, so it was ignored.")
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_bar"] = filter_bar(self.request.GET, [
+            {"name": "status", "label": "Status", "kind": "select", "empty": "Any status", "options": ShortfallStatus.choices},
+        ])
+        context.update(result_count=context["paginator"].count, filters_active=active_count(self.request.GET),
+                       query_string=query_string(self.request.GET))
+        return context
+
+
+class ShortfallAlertUpdateView(SecureViewMixin, UpdateView):
+    """Explain why a month fell short and track it to resolved."""
+    model = ShortfallAlert
+    form_class = ShortfallAlertForm
+    template_name = "crud/form.html"
+    required_perm = FINANCE_MANAGER_PERM
+    success_url = reverse_lazy("shortfall-alert-list")
+
+    def get_queryset(self):
+        return ShortfallAlert.objects.filter(company=self.request.user.company_id)
+
+    def form_valid(self, form):
+        form.instance.updated_by = self.request.user
+        messages.success(self.request, "Alert updated.")
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        alert = self.object
+        context.update(heading="Shortfall alert", cancel_url=reverse_lazy("shortfall-alert-list"),
+                       subtitle=f"{alert.month:%B %Y}: {alert.landed_amount} landed against a target of {alert.target_amount} {alert.currency}")
+        return context

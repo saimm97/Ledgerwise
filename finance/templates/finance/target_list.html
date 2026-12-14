@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load ledgerwise_ui %}
+{% block title %}Monthly targets{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Monthly targets</h1>
+  <p class="page-subtitle">How much you want to have landed (received) each month. Invoiced and landed are tracked separately: an invoice only counts as landed once the payment is confirmed.</p></div></div></div>
+<a href="{% url 'target-add' %}" class="btn btn-primary mb-3">+ Add target</a>
+
+{% include "partials/filter_bar.html" with bar=filter_bar label="Target filters" %}
+<p class="result-count">{{ result_count }} target{{ result_count|pluralize }}</p>
+
+<div class="card"><div class="table-wrapper"><table class="table">
+  <thead>
+    <tr><th>S.No</th><th>Month</th><th>Target</th><th>Invoiced</th><th>Landed</th><th>Gap</th><th>Status</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+    {% for target in targets %}
+    <tr>
+      <td class="id-cell">{% serial forloop %}</td>
+      <td><span class="cell-main">{{ target.month|date:"F Y" }}</span>{% if target.notes %}<span class="cell-sub">{{ target.notes }}</span>{% endif %}</td>
+      <td class="nowrap mono">{{ target.amount|floatformat:0 }} {{ target.currency }}</td>
+      <td class="nowrap mono">{{ target.invoiced|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ target.landed|floatformat:0 }}</td>
+      <td class="nowrap mono">{{ target.gap|floatformat:0 }}</td>
+      <td>
+        {% if target.alert %}<a href="{% url 'shortfall-alert-edit' target.alert.pk %}" class="badge badge-status" data-status="overdue">Short, {{ target.alert.get_status_display|lower }}</a>
+        {% elif not target.closed %}<span class="badge badge-status" data-status="sent">Month in progress</span>
+        {% else %}<span class="badge badge-status" data-status="paid">On target</span>{% endif %}
+      </td>
+      <td><div class="row-actions">
+        <a href="{% url 'target-edit' target.pk %}" class="btn btn-sm btn-ghost">Edit</a>
+        {% if perms.finance.delete_monthlytarget %}<a href="{% url 'target-delete' target.pk %}" class="btn btn-sm btn-danger-outline">Delete</a>{% endif %}
+      </div></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8">No targets yet. Add one for the current month and the dashboard will compare it with the projection.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}

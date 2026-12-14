@@ -476,3 +476,65 @@ class PaymentAccount(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_mode_display()}, {self.currency})"
+
+
+class ShortfallStatus(models.TextChoices):
+    OPEN = "open", "Open"
+    EXPLAINED = "explained", "Explained"
+    RESOLVED = "resolved", "Resolved"
+
+
+class MonthlyTarget(models.Model):
+    """How much money the company wants to have landed (received) in a month. Set by hand by an admin."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="monthly_targets")
+    month = models.DateField(help_text="Stored as the first day of the month.")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, blank=True, help_text="The company currency when the target was set.")
+    notes = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-month"]
+        constraints = [models.UniqueConstraint(fields=["company", "month"], name="one_target_per_company_month")]
+
+    def clean(self):
+        if self.amount is not None and self.amount <= 0:
+            raise ValidationError({"amount": "The target must be greater than zero."})
+
+    def save(self, *args, **kwargs):
+        if self.month:
+            self.month = self.month.replace(day=1)
+        if not self.currency and self.company_id:
+            self.currency = self.company.currency
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.month:%B %Y} target {self.amount} {self.currency}"
+
+
+class ShortfallAlert(models.Model):
+    """Raised when a closed month landed less than its target. Admins explain it and track it to resolved."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="shortfall_alerts")
+    target = models.ForeignKey(MonthlyTarget, on_delete=models.PROTECT, related_name="alerts")
+    month = models.DateField()
+    currency = models.CharField(max_length=3)
+    target_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    landed_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    invoiced_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    shortfall = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=20, choices=ShortfallStatus.choices, default=ShortfallStatus.OPEN)
+    note = models.TextField(blank=True, max_length=1000)
+    notified_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-month"]
+        constraints = [models.UniqueConstraint(fields=["company", "month"], name="one_alert_per_company_month")]
+
+    def __str__(self):
+        return f"{self.month:%B %Y}: {self.shortfall} {self.currency} short"

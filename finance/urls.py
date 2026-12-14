@@ -54,6 +54,12 @@ urlpatterns = [
     path("payment-accounts/add/", views.PaymentAccountCreateView.as_view(), name="payment-account-add"),
     path("payment-accounts/<uuid:pk>/edit/", views.PaymentAccountUpdateView.as_view(), name="payment-account-edit"),
     path("payment-accounts/<uuid:pk>/delete/", views.PaymentAccountDeleteView.as_view(), name="payment-account-delete"),
+    path("targets/", views.MonthlyTargetListView.as_view(), name="target-list"),
+    path("targets/add/", views.MonthlyTargetCreateView.as_view(), name="target-add"),
+    path("targets/<uuid:pk>/edit/", views.MonthlyTargetUpdateView.as_view(), name="target-edit"),
+    path("targets/<uuid:pk>/delete/", views.MonthlyTargetDeleteView.as_view(), name="target-delete"),
+    path("shortfall-alerts/", views.ShortfallAlertListView.as_view(), name="shortfall-alert-list"),
+    path("shortfall-alerts/<uuid:pk>/", views.ShortfallAlertUpdateView.as_view(), name="shortfall-alert-edit"),
     # administrators: edit and delete
     path("expenses/<uuid:pk>/edit/", views.ExpenseUpdateView.as_view(), name="expense-edit"),
     path("expenses/<uuid:pk>/delete/", views.ExpenseDeleteView.as_view(), name="expense-delete"),

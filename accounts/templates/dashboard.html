@@ -55,6 +55,11 @@
       <p class="kpi-sub">Low {{ proj.landed.low|floatformat:0 }} &middot; High {{ proj.landed.high|floatformat:0 }} &middot; Received so far {{ proj.landed_so_far|floatformat:0 }}</p>
     </div>
   </div>
+  <p class="card-subtitle" style="padding:0 20px 8px;">
+    {% if proj.target %}Target for the month: {{ proj.target.amount|floatformat:0 }} {{ proj.currency }}. Expected landed is {% if proj.target.gap < 0 %}{{ proj.target.gap|cut:"-"|floatformat:0 }} below it{% else %}{{ proj.target.gap|floatformat:0 }} above it{% endif %}.
+    {% else %}No target set for this month. <a href="{% url 'target-add' %}">Add one</a>.{% endif %}
+    {% if proj.open_alerts %}<a href="{% url 'shortfall-alert-list' %}">{{ proj.open_alerts }} open shortfall alert{{ proj.open_alerts|pluralize }}</a>.{% endif %}
+  </p>
   <p class="card-subtitle" style="padding:0 20px 16px;">
     Still to collect: {{ proj.due_this_month|floatformat:0 }} due this month, {{ proj.overdue_balance|floatformat:0 }} already overdue.
     {% if proj.has_history %}Invoicing estimate uses your last {{ proj.history_months }} full month{{ proj.history_months|pluralize }}.{% else %}Not enough invoice history yet, so the invoiced figure is only what has been issued.{% endif %}

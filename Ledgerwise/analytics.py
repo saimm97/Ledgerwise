@@ -14,7 +14,7 @@ from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
-from finance.models import Expense, Payment, ProjectPaymentInvoice
+from finance.models import Expense, MonthlyTarget, Payment, ProjectPaymentInvoice, ShortfallAlert, ShortfallStatus
 from workforce.models import Timesheet
 
 MAX_MONTHS = 36   # a chart with more bars than this is unreadable; longer ranges show the latest 36 months
@@ -315,6 +315,11 @@ def month_projection(company, today=None):
             due_now += balance
     landed_range = [landed + due_now * a + overdue * b for a, b in zip(COLLECT_DUE_THIS_MONTH, COLLECT_OVERDUE)]
 
+    target = None
+    found = MonthlyTarget.objects.filter(company=company, month=start, currency=currency).first()
+    if found:
+        target = {"amount": _num(found.amount), "gap": round(_num(landed_range[1] - found.amount), 2)}
+
     others = (issued_qs.exclude(currency=currency).filter(issue_date__range=(start, end))
               .values_list("currency").annotate(t=Sum("total_amount")).order_by("currency"))
     return {
@@ -324,4 +329,32 @@ def month_projection(company, today=None):
         "landed": _range(*landed_range), "landed_so_far": _num(landed),
         "due_this_month": _num(due_now), "overdue_balance": _num(overdue),
         "other_currencies": [{"currency": c, "issued": _num(t)} for c, t in others],
+        "target": target, "open_alerts": ShortfallAlert.objects.filter(company=company, status=ShortfallStatus.OPEN).count(),
     }
+
+
+def monthly_totals(company, months, currency=None):
+    """Invoiced and landed per month, in one currency: {first day of month: {"invoiced": x, "landed": y}}.
+
+    Invoiced is what was issued (drafts left out). Landed is confirmed payments actually received."""
+    currency = currency or company.currency
+    months = sorted(months)
+    if not months:
+        return {}
+    lo, hi = months[0], _month_end(months[-1])
+    invoices = (ProjectPaymentInvoice.objects.filter(company=company, currency=currency, issue_date__range=(lo, hi))
+                .exclude(status="draft").annotate(m=TruncMonth("issue_date")).values_list("m").annotate(t=Sum("total_amount")))
+    payments = (Payment.objects.filter(company=company, currency=currency, status="confirmed")
+                .annotate(when=Coalesce("paid_at", "created_at")).filter(when__date__range=(lo, hi))
+                .annotate(m=TruncMonth("when")).values_list("m").annotate(t=Sum("amount")))
+    invoiced, landed = _by_month(invoices, months), _by_month(payments, months)
+    return {m: {"invoiced": i, "landed": l} for m, i, l in zip(months, invoiced, landed)}
+
+
+GRACE_DAYS = 3                           # a month is checked this many days after it ends, so late payments can land
+SHORTFALL_TOLERANCE = Decimal("0.05")    # a shortfall of up to 5% of the target does not raise an alert
+
+
+def month_is_closed(month, today=None):
+    today = today or timezone.localdate()
+    return today > _month_end(month) + datetime.timedelta(days=GRACE_DAYS)
