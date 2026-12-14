@@ -193,3 +193,8 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+
+# Runs every day: raises a shortfall alert for any closed month that landed below its target.
+CELERY_BEAT_SCHEDULE = {
+    "check-monthly-shortfalls": {"task": "finance.tasks.check_monthly_shortfalls", "schedule": 24 * 60 * 60},
+}

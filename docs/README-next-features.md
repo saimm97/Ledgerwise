@@ -1,6 +1,6 @@
 # Ledgerwise - Plan 1: Next Features (non-agentic)
 
-Status: IN PROGRESS. Part C (payment accounts) and part A (demo data) are built and merged. Part B (dashboard projection) is built, in PR 3. Parts D and E are still plans.
+Status: IN PROGRESS. Parts A, B and C are built and merged. Part D (targets, landed tracking, shortfall alerts) is built, in PR 4. Part E (overheads) is still a plan.
 Rule for every PR: at most 17 files, no inline scripts, money is Decimal, another company's record gives 404.
 
 ## Build order
