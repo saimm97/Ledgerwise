@@ -89,6 +89,7 @@ INSTALLED_APPS = [
     'operations',
     'workforce',
     'finance',
+    'agent',
 ]
 
 MIDDLEWARE = [
@@ -198,3 +199,11 @@ CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULE = {
     "check-monthly-shortfalls": {"task": "finance.tasks.check_monthly_shortfalls", "schedule": 24 * 60 * 60},
 }
+
+# AI assistant. Switch the provider and model with the .env file only (see agent/llm.py).
+AGENT_ENABLED = env_bool("AGENT_ENABLED", True)
+AGENT_PROVIDER = os.getenv("AGENT_PROVIDER", "gemini").strip().lower()      # gemini, anthropic or openai
+AGENT_MODEL = os.getenv("AGENT_MODEL", "").strip()                         # empty = the provider's default model
+AGENT_API_KEY = os.getenv("AGENT_API_KEY", "").strip()                     # or GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY
+AGENT_QUESTIONS_PER_HOUR = int(os.getenv("AGENT_QUESTIONS_PER_HOUR", "30"))
+AGENT_TIMEOUT_SECONDS = int(os.getenv("AGENT_TIMEOUT_SECONDS", "60"))

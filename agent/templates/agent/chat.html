@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Ask Ledgerwise{% endblock %}
+{% block content %}
+<div class="page-header"><div class="page-header-row"><div><h1 class="page-title">Ask Ledgerwise</h1>
+  <p class="page-subtitle">Ask about your company's money in plain English. The assistant only looks things up from your own company's data, only shows what your role may see, and cannot send emails or change anything.</p></div></div></div>
+
+{% if notice %}<div class="alert alert-error mb-3">{{ notice }}</div>{% endif %}
+
+{% if has_tools %}
+<div class="card mb-4"><div class="card-body">
+  <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+    {% csrf_token %}
+    <input type="text" name="question" maxlength="1000" class="form-control" style="flex:1;min-width:260px;" placeholder="For example: which clients pay late?" required>
+    <button type="submit" class="btn btn-primary">Ask</button>
+  </form>
+  <form method="post" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+    {% csrf_token %}
+    {% for q in quick_questions %}<button type="submit" name="question" value="{{ q }}" class="btn btn-sm btn-secondary">{{ q }}</button>{% endfor %}
+  </form>
+</div></div>
+{% else %}
+<div class="alert mb-4">The assistant has no tools for your role yet. Finance and company admins can use it today; more roles come later.</div>
+{% endif %}
+
+{% for log in logs %}
+<div class="card mb-3"><div class="card-body">
+  <p class="text-muted text-small">{{ log.created_at|date:"d M Y, H:i" }}</p>
+  <p class="cell-main">{{ log.question }}</p>
+  <p style="margin-top:8px;">{{ log.answer|linebreaksbr }}</p>
+  {% if log.sources %}<p class="text-muted text-small" style="margin-top:8px;">Based on: {{ log.sources|join:", " }}</p>{% endif %}
+</div></div>
+{% empty %}
+{% if has_tools %}<p class="text-muted">No questions yet. Try one of the buttons above.</p>{% endif %}
+{% endfor %}
+{% endblock %}
